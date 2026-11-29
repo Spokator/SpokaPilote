@@ -49,6 +49,21 @@ $notes = Join-Path $env:TEMP "spokapilote-notes-$version.md"
 $ErrorActionPreference = "Continue"
 git push origin HEAD 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { $ErrorActionPreference = "Stop"; throw "git push a échoué." }
+
+# L'intégration continue de GitHub tourne EN ADMINISTRATEUR (les tests locaux, eux, non) : on attend son verdict sur ce
+# commit et on ne publie rien s'il échoue (leçon de la 4.0.1 : un test n'échouait qu'en administrateur).
+$commit = (git rev-parse HEAD).Trim()
+Write-Host "Attente de l'intégration continue sur $($commit.Substring(0, 7))..." -ForegroundColor Cyan
+$deadline = (Get-Date).AddMinutes(25); $ci = $null
+while ((Get-Date) -lt $deadline) {
+    $ci = gh run list --workflow ci.yml --commit $commit --json status,conclusion,url --limit 1 2>$null | ConvertFrom-Json | Select-Object -First 1
+    if ($ci -and $ci.status -eq "completed") { break }
+    Start-Sleep -Seconds 20
+}
+if (-not $ci -or $ci.status -ne "completed") { $ErrorActionPreference = "Stop"; throw "Intégration continue sans verdict après 25 min : publication annulée." }
+if ($ci.conclusion -ne "success") { $ErrorActionPreference = "Stop"; throw "Intégration continue en échec ($($ci.url)) : publication annulée." }
+Write-Host "Intégration continue : succès." -ForegroundColor Green
+
 $ghArgs = @("release", "create", $tag, $setup, $setupArm, $portable, $portableArm, "--title", "SpokaPilote $version", "--notes-file", $notes)
 if ($Draft) { $ghArgs += "--draft" }
 gh @ghArgs 2>&1 | ForEach-Object { "$_" }

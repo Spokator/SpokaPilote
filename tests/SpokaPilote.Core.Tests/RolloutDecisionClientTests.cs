@@ -251,6 +251,9 @@ public sealed class RolloutDecisionClientTests : IDisposable
             MachineCacheFile = Path.Combine(machine, "policy-cache.json"),
             MachineDecisionCacheFile = Path.Combine(machine, "rollout-decisions.json"),
         };
+        // Le scénario est celui d'une interface NON élevée : la protection du dossier de données (réservée aux exécutions
+        // administrateur) ne doit pas s'appliquer, même si les tests tournent en administrateur (intégration continue).
+        using var notElevated = DataProtection.OverrideEnforcedForTest(false);
         var previous = DataProtection.Security;
         var security = new FakeFileSecurity();
         DataProtection.Security = security;
