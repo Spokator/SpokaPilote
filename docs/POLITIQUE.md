@@ -66,6 +66,7 @@ Le fichier est du JSON ; les **commentaires** (`//` et `/* */`) et les virgules 
 | `minimumDriverAgeDays` | `0` | Recul minimal, en jours, avant d'installer une **nouvelle version** (0 à 3650). Ne s'applique pas aux pilotes manquants. L'âge est calculé à partir de la date du pilote fournie par la source (date `DriverVer` de l'INF pour Windows Update et le catalogue, date de publication pour Dell/HP/Lenovo) ; un pilote sans date n'est pas bloqué par ce réglage. |
 | `useReferenceBlocklist` | `true` | Ajoute la [liste de référence SpokaPilote](#liste-de-référence-spokapilote) après vos règles. |
 | `ignoreReferenceRules` | `[]` | Identifiants de règles de la liste de référence à ne pas appliquer. |
+| `respectManagedDriverPolicy` | (réglage du poste) | 4.2 : `true` / `false` l'emporte sur le réglage `respectManagedDriverPolicy` de `settings.json` (vrai par défaut) : respecter la gestion des pilotes par Intune, WSUS et les stratégies de groupe. Voir [Cohabitation avec Intune, WSUS et les stratégies de groupe](#cohabitation-avec-intune-wsus-et-les-stratégies-de-groupe). **Les postes antérieurs à 4.2 refusent une politique qui contient cette clé** (propriété inconnue : ils gardent leur politique précédente) : ne l'ajoutez qu'une fois le parc en 4.2. |
 
 ### Règles (`rules`)
 
@@ -119,6 +120,10 @@ Pour chaque pilote proposé, SpokaPilote évalue dans cet ordre ; **le premier v
      (une règle suivante peut encore bloquer une version précise sous le plafond).
 3. **Réglages généraux** : `allowFirmware`, `allowOptional`, `onlyMissingDrivers`, `minimumDriverAgeDays`.
 4. Sinon : **autorisé**.
+5. Puis (4.2) : un pilote autorisé par la politique peut encore être écarté par la **gestion des pilotes de l'entreprise**
+   (Intune, WSUS, GPO, restrictions d'installation) — voir
+   [Cohabitation avec Intune, WSUS et les stratégies de groupe](#cohabitation-avec-intune-wsus-et-les-stratégies-de-groupe).
+   Une règle `allow` ne lève pas ce blocage.
 
 Conséquences pratiques :
 
@@ -573,6 +578,123 @@ périphérique qui fonctionne mal sans être en erreur, périphérique en erreur
   source qui republie la même version sous un autre numéro, n'est pas reconnu. Un poste 4.0.0 n'envoie pas le matériel
   visé avec ses demandes de décision : il est protégé par la règle `anneau-suspendu-materiel-N` de sa politique. Deux
   pilotes différents d'un même constructeur, de même classe et de même numéro de version (rare) sont suspendus ensemble.
+
+## Cohabitation avec Intune, WSUS et les stratégies de groupe
+
+Beaucoup d'organisations gèrent déjà leurs pilotes avec les outils Microsoft : stratégies de mise à jour des pilotes
+d'Intune (Windows Update for Business / Windows Autopatch), WSUS ou Configuration Manager, stratégie de groupe « Ne pas
+inclure les pilotes avec les mises à jour Windows », restrictions d'installation de périphériques. Depuis la 4.2,
+SpokaPilote **détecte cette gestion à chaque analyse, l'explique et la respecte par défaut** : il n'installe pas un
+pilote que l'outil de l'organisation exclut ou bloquerait, et ne contourne plus WSUS quand l'organisation y fait passer
+les pilotes.
+
+### Ce que SpokaPilote lit (lecture seule du registre, à chaque analyse)
+
+| Gestion | Où (HKLM) | Référence Microsoft |
+|---|---|---|
+| « Ne pas inclure les pilotes avec les mises à jour Windows » | GPO : `SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\ExcludeWUDriversInQualityUpdate` = 1 ; MDM (Intune : anneau de mises à jour, « Pilotes Windows : Bloquer ») : `SOFTWARE\Microsoft\PolicyManager\current\device\Update\ExcludeWUDriversInQualityUpdate` = 1 | [Configure Windows Update client policies](https://learn.microsoft.com/windows/deployment/update/waas-configure-wufb#exclude-drivers-from-quality-updates), [Policy CSP – Update](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-update#excludewudriversinqualityupdate) |
+| WSUS (ou point de mise à jour logiciel de Configuration Manager) | `…\WindowsUpdate\WUServer` et `…\WindowsUpdate\AU\UseWUServer` = 1 ; MDM `Update/UpdateServiceUrl` ; `…\WindowsUpdate\DoNotConnectToWindowsUpdateInternetLocations` | [Policy CSP – Update](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-update#manage-updates-offered-from-windows-server-update-service) |
+| « Spécifier le service source pour des classes spécifiques de mises à jour Windows » (pilotes : WSUS ou Windows Update) | GPO : `…\WindowsUpdate\SetPolicyDrivenUpdateSourceForDriverUpdates` (0 = Windows Update, 1 = WSUS), **pris en compte seulement avec** `…\WindowsUpdate\AU\UseUpdateClassPolicySource` = 1 ; MDM `Update/SetPolicyDrivenUpdateSourceForDriverUpdates` (sans ce verrou) ; à défaut, état résolu par l'agent : `SOFTWARE\Microsoft\WindowsUpdate\UpdatePolicy\PolicyState`. **Sans cette stratégie, les pilotes restent sur WSUS** quand WSUS est configuré | [Use Windows Update client policies and WSUS together](https://learn.microsoft.com/windows/deployment/update/wufb-wsus), [Integrate Windows Update client policies with Configuration Manager](https://learn.microsoft.com/intune/configmgr/sum/deploy-use/integrate-windows-update-client-policies) |
+| Inscription MDM (Intune) et stratégies Windows Update reçues de la MDM | `SOFTWARE\Microsoft\Enrollments\{GUID}` (`ProviderID` = `MS DM Server` pour Intune, `EnrollmentState` = 1 ; autre fournisseur : `EnrollmentType` 6 ou 13 ; les autorités locales de Windows — `Deploy Authority`, `Local Authority`, `Cloud Authority` — présentes sur tout poste sont ignorées) ; `SOFTWARE\Microsoft\PolicyManager\current\device\Update` (au moins une stratégie) | [Integrate Windows Update client policies with Configuration Manager › Troubleshoot](https://learn.microsoft.com/intune/configmgr/sum/deploy-use/integrate-windows-update-client-policies#troubleshoot) |
+| Client Configuration Manager | service `SYSTEM\CurrentControlSet\Services\CcmExec` | (information) |
+| Restrictions d'installation de périphériques (GPO, ou MDM `DeviceInstallation`, qui écrit au même endroit) | `SOFTWARE\Policies\Microsoft\Windows\DeviceInstall\Restrictions` : `DenyDeviceIDs`, `DenyDeviceClasses`, `DenyInstanceIDs` (+ `…Retroactive`), `AllowDeviceIDs`, `AllowDeviceClasses`, `AllowInstanceIDs`, `DenyUnspecified`, `DenyRemovableDevices`, `AllowAdminInstall`, `AllowDenyLayered` ; listes dans les sous-clés du même nom | [Manage Device Installation with Group Policy](https://learn.microsoft.com/windows/client-management/client-tools/manage-device-installation-with-group-policy), [Policy CSP – DeviceInstallation](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-deviceinstallation) |
+| Ordre de recherche des pilotes, applications des constructeurs (« Paramètres d'installation de périphériques ») | `SOFTWARE\Policies\Microsoft\Windows\DriverSearching\SearchOrderConfig` (0 toujours, 1 si nécessaire, 2 jamais) ou `SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching\SearchOrderConfig` ; `…\Device Metadata\PreventDeviceMetadataFromNetwork` | [Policy CSP – ADMX_DeviceSetup](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-devicesetup#driversearchplaces_searchorderconfiguration) — **information seulement** |
+
+`WindowsUpdateBypassWsus` (vrai par défaut) fait interroger **directement les serveurs Windows Update** par la recherche
+de SpokaPilote (`ServerSelection = ssWindowsUpdate`) au lieu de WSUS — utile quand WSUS n'approuve aucun pilote, mais
+contraire à une organisation qui fait justement passer ses pilotes par WSUS. Il est désormais **sans effet** dans ce cas
+(gestion respectée) : la recherche passe par WSUS et ne trouve que les pilotes approuvés.
+
+### Comportement selon la gestion détectée
+
+Une seule règle, du plus au moins contraignant (le premier cas qui s'applique décide ; les restrictions
+d'installation s'ajoutent à tous) :
+
+| Gestion détectée sur le poste | Windows Update (recherche) | Catalogue Microsoft | Constructeurs (Dell, HP, Lenovo), NVIDIA | Dépôt de l'entreprise | Pourquoi |
+|---|---|---|---|---|---|
+| Aucune (ou client Configuration Manager seul, MDM sans stratégie Windows Update) | direct (`WindowsUpdateBypassWsus`) | oui | oui | oui | rien à respecter |
+| Pilotes **exclus de Windows Update** (GPO ou MDM `ExcludeWUDriversInQualityUpdate` = 1), WSUS ou MDM présents ou non | analysé, **bloqué** | **bloqué** | oui | oui | l'organisation refuse les pilotes Microsoft ; le catalogue en est la même source par un autre chemin. Elle les gère souvent par les packs des constructeurs ou un dépôt : ceux-ci restent permis |
+| **WSUS** configuré, pilotes sur WSUS (pas de stratégie de source, ou source « WSUS ») | **par WSUS** (pilotes approuvés : autorisés) | **bloqué** | oui | oui | ne jamais contourner l'approbation WSUS ; les sources des constructeurs ne passent pas par WSUS et ne la contredisent pas |
+| WSUS configuré, pilotes dirigés vers **Windows Update** par la stratégie de source | direct | oui | oui | oui | l'organisation a choisi Windows Update pour les pilotes |
+| WSUS configuré + `DoNotConnectToWindowsUpdateInternetLocations` | par WSUS | selon les lignes ci-dessus | oui | oui | aucune connexion directe aux services Windows Update |
+| **MDM (Intune)** avec stratégies Windows Update (anneaux, profils de mise à jour des pilotes), pilotes non exclus et non dirigés vers WSUS | analysé, **bloqué** | **bloqué** | **bloqué** | oui | les pilotes sont approuvés et diffusés par Intune / Windows Update for Business : SpokaPilote **analyse sans installer** (« Les pilotes de ce poste sont gérés par Intune : SpokaPilote les analyse sans les installer ; pour changer, … »). Le dépôt de l'entreprise reste une action délibérée de l'IT |
+| **Restrictions d'installation de périphériques** : périphérique (ID d'instance, ID matériel ou compatible, classe du périphérique ou du pilote proposé) refusé, ou non autorisé avec `DenyUnspecified` | **bloqué pour ce périphérique**, toutes sources | | | | Windows refuserait l'installation (pnputil échouerait) : jamais tentée, motif clair. Évaluation par défaut (tout « empêcher » l'emporte) ou par couches (`AllowDenyLayered` : ID d'instance > ID matériels > classe) comme Windows |
+
+- Un pilote ainsi écarté reste **affiché** : « ⛔ bloqué par la gestion de l'entreprise : *motif* » (ligne de commande,
+  interface Pilotes › Bloqués, rapport HTML, `policy test`), comme un pilote bloqué par la politique, et n'est **jamais
+  installé** (le moteur d'installation refuse tout pilote bloqué ; la gestion est relue lors de la revérification juste
+  avant l'installation). Pour un même périphérique, une proposition encore installable d'une autre source passe devant
+  (ex. pilote Dell quand Windows Update est exclu).
+- Un blocage de la politique de pilotes garde son motif (il est évalué d'abord). Les liens informatifs (Intel, AMD) ne sont
+  jamais marqués.
+- **Ce qui n'est jamais bloqué** : l'analyse elle-même, la santé, les rapports, la console. L'ordre de recherche des pilotes
+  et les applications des constructeurs ne concernent que la recherche automatique de Windows : signalés, sans effet.
+- « Empêcher l'installation de périphériques amovibles » (`DenyRemovableDevices`) est signalée : SpokaPilote ne sait pas
+  dire quel périphérique Windows considère amovible ; Windows refusera le pilote le cas échéant (échec affiché).
+- `AllowAdminInstall` (dérogation des administrateurs) ne vaut que pour les assistants de Windows : les restrictions restent
+  appliquées, sauf si la gestion n'est pas respectée (ci-dessous).
+
+### Changer ce comportement
+
+Réglage `respectManagedDriverPolicy` (vrai par défaut), modifiable **uniquement par un administrateur** :
+
+- sur le poste : `settings.json` (`"respectManagedDriverPolicy": false`, `spokapilote config set RespectManagedDriverPolicy false`,
+  ou Paramètres › Gestion des pilotes par l'entreprise) ;
+- pour le parc : la politique de pilotes, `"settings": { "respectManagedDriverPolicy": false }`, qui **l'emporte** sur le
+  réglage du poste (postes 4.2 et ultérieurs seulement, voir [Réglages généraux](#réglages-généraux-settings)).
+
+`false` : la gestion est seulement **signalée** (« … RespectManagedDriverPolicy désactivé : SpokaPilote installe quand
+même ») et `WindowsUpdateBypassWsus` reprend son effet. Les restrictions d'installation de périphériques restent
+appliquées (Windows les impose), sauf avec la dérogation des administrateurs (`AllowAdminInstall`).
+
+### Santé des pilotes
+
+- Les pilotes laissés à la gestion de l'entreprise ne comptent **pas** comme « mise à jour disponible » : un seul constat
+  d'information `managed-by-organization`, 0 point. Une mise à jour que l'organisation diffuse elle-même (ou exclut
+  volontairement) n'est pas un retard du poste, et la note ne doit pas pousser à la contourner.
+- Un périphérique **en erreur** reste compté (−15) même si son pilote est laissé à Intune ou WSUS : il ne fonctionne pas,
+  quel que soit l'outil chargé de le corriger ; la recommandation le dit (« Pilote trouvé (…) mais laissé à la gestion de
+  l'entreprise : … »).
+- Un périphérique **refusé par les restrictions d'installation** est un constat d'information `device-install-blocked`,
+  0 point, à la place de « pilote manquant » : c'est l'état voulu par l'organisation (clé USB, Bluetooth… interdits).
+
+### Ce que reçoit la console
+
+Chaque rapport 4.2 contient un objet facultatif `managedDriverPolicy` (absent des rapports antérieurs ; la console le lit
+avec tolérance et le garde dans le rapport brut) et, pour chaque pilote écarté, `blockedByManagement: true` en plus de
+`blockedReason` :
+
+```json
+"managedDriverPolicy": {
+  "mode": "Mdm", "respect": true, "respectOrigin": "défaut",
+  "summary": "Les pilotes de ce poste sont gérés par Intune (Windows Update piloté par Intune) : SpokaPilote les analyse sans les installer…",
+  "managers": [ "Intune", "GPO" ],
+  "windowsUpdateDriversExcluded": false, "wsusConfigured": false, "driversRoutedToWsus": false, "bypassWsus": false,
+  "mdmEnrolled": true, "mdmProvider": "Intune", "mdmUpdatePolicies": true, "configMgrClient": false,
+  "deviceInstallRestrictions": { "denyDeviceIds": [ "USB\\Class_08" ], "denyDeviceIdsRetroactive": false, "layered": false, "…": "…" },
+  "driverSearchOrder": "always", "suppressedCandidates": 6, "restrictedDevices": 0, "messages": []
+}
+```
+
+`mode` : `None`, `Wsus`, `WindowsUpdateExcluded`, `Mdm`. `policy.blockedCandidates` ne compte plus que les pilotes bloqués par
+la politique ; ceux de la gestion de l'entreprise sont dans `managedDriverPolicy.suppressedCandidates`.
+
+### Limites
+
+- **Inscription au service de déploiement Windows Update for Business** (stratégies de pilotes d'Intune / Autopatch) :
+  elle se fait côté cloud et ne laisse pas de trace locale documentée. SpokaPilote considère donc qu'Intune gère les pilotes
+  quand le poste est inscrit et reçoit des stratégies Windows Update de la MDM, sans exclusion des pilotes ni passage par WSUS.
+  Une organisation qui n'utilise Intune que pour d'autres réglages Windows Update et SpokaPilote pour les pilotes met
+  `respectManagedDriverPolicy` à `false` dans sa politique.
+- Client Configuration Manager : seul son point de mise à jour (WSUS) est pris en compte ; les séquences de tâches et
+  packages de pilotes ne sont pas visibles depuis le poste. La position du curseur de cogestion n'est pas lue (Microsoft
+  indique qu'elle ne fait pas autorité : c'est la stratégie résultante qui compte, et c'est elle qui est lue).
+- Windows 10 : un `DisableDualScan` = 1 restant peut faire repasser par WSUS des pilotes dirigés vers Windows Update ;
+  SpokaPilote suit la stratégie de source déclarée (il peut alors interroger Windows Update directement alors que l'agent ne
+  le ferait pas).
+- Les restrictions d'installation sont comparées aux ID, à l'ID d'instance et à la classe connus de l'inventaire et à la
+  classe publiée par la source (Windows Update) ; un pilote d'une autre classe que celle annoncée n'est refusé que par Windows.
+- Les rapports d'une console qui ne connaît pas `managedDriverPolicy` restent valides : le champ est simplement ignoré.
 
 ## Liste de référence SpokaPilote
 
