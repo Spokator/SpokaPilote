@@ -3,6 +3,8 @@
 !Directory.Build.props
 !server/SpokaPilote.Server/
 !src/SpokaPilote.Core/Infrastructure/OfficialHosts.cs
+!src/SpokaPilote.Core/Infrastructure/CabinetReader.cs
+!src/SpokaPilote.Core/Sources/Oem/DellCatalogIndex.cs
 server/SpokaPilote.Server/bin/
 server/SpokaPilote.Server/obj/
 server/SpokaPilote.Server/data/

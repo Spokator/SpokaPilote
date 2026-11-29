@@ -75,6 +75,8 @@ foreach ($vendor in @($vendors.Values) + "Autre") {
     foreach ($t in $group) {
         $lines += "- $(if ($t.Outcome -eq 'Passed') { 'OK' } else { $t.Outcome.ToUpperInvariant() }) ``$($t.Name)``"
         if ($t.Outcome -ne "Passed" -and $t.Message) { $lines += "  - $($t.Message -replace "`r?`n", ' ')" }
+        # Remarques non bloquantes (ex. ancien catalogue Dell CatalogPC.cab, gardé en repli, que Dell ne régénère plus).
+        foreach ($w in @($t.StdOut -split "`r?`n" | Where-Object { $_ -like "AVERTISSEMENT :*" })) { $lines += "  - $w" }
     }
     $lines += ""
 }

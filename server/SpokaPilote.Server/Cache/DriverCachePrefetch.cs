@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Xml;
 using SpokaPilote.Core.Infrastructure;
+using SpokaPilote.Core.Sources.Oem;
 using SpokaPilote.Server.Storage;
 
 namespace SpokaPilote.Server.Cache;
@@ -10,10 +12,15 @@ public sealed record PrefetchStatus(bool Running, DateTimeOffset StartedAt, Date
 
 /// <summary>
 /// Préchargement du cache (sites isolés, parc qui ne doit pas sortir sur Internet aux heures de bureau) : pour les modèles
-/// demandés (ou tous ceux du parc), catalogues constructeur que leurs postes consultent (Dell CatalogPC et
-/// DriverPackCatalog, référence HP de la plateforme et de la version de Windows, catalogue Lenovo du type de machine) et
-/// paquets proposés dans les derniers rapports de leurs postes. Les adresses passent par les mêmes contrôles que les
-/// demandes des postes (domaines officiels) ; les postes revérifieront chaque fichier comme d'habitude.
+/// demandés (ou tous ceux du parc), catalogues constructeur que leurs postes consultent (Dell : index CatalogIndexPC,
+/// catalogue de chaque modèle vu — systemSku des rapports — et DriverPackCatalog ; référence HP de la plateforme et de la
+/// version de Windows) et paquets proposés dans les derniers rapports de leurs postes. Les adresses passent par les mêmes
+/// contrôles que les demandes des postes (domaines officiels) ; les postes revérifieront chaque fichier comme d'habitude.
+/// <para>
+/// Le catalogue d'un modèle Dell est rangé comme un FICHIER épinglé par le SHA-256 que publie l'index (c'est ainsi que
+/// les postes le demandent : <c>/api/cache/file?sha256=</c>), et non comme un catalogue à durée de vie : il ne change
+/// pas tant que l'index ne désigne pas une nouvelle version.
+/// </para>
 /// </summary>
 public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cache, TimeProvider clock, ILogger<DriverCachePrefetch> log)
 {
@@ -56,13 +63,14 @@ public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cach
 
             var catalogUrls = new HashSet<string>(StringComparer.Ordinal);
             var packageUrls = new Dictionary<string, long?>(StringComparer.Ordinal);
+            var dellSystems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var group in machines)
             foreach (var machine in group.OrderByDescending(m => m.LastReport).Take(MachinesPerModel))
             {
                 if (store.GetRawReport(machine.Name) is not { } raw) continue;
                 try
                 {
-                    Collect(raw, catalogUrls, packages ? packageUrls : null);
+                    Collect(raw, catalogUrls, packages ? packageUrls : null, dellSystems);
                 }
                 catch (JsonException)
                 {
@@ -71,6 +79,7 @@ public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cach
             }
 
             var settings = cache.Settings;
+            DriverCacheStore.CatalogResult? dellIndex = null;
             foreach (var url in catalogUrls)
             {
                 var uri = new Uri(url);
@@ -78,33 +87,34 @@ public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cach
                     u => new HttpRequestMessage(HttpMethod.Get, u)), CancellationToken.None).ConfigureAwait(false);
                 if (result.Status == 200) catalogs++;
                 else if (result.Status != 404) failed++;
+                if (url == DellCatalogIndex.Url && result.Status == 200) dellIndex = result;
                 Update(catalogs, files, bytes, failed, modelCount);
+            }
+
+            // Catalogue de chaque modèle Dell vu, désigné par l'index (fichier épinglé par son SHA-256).
+            if (dellSystems.Count > 0 && dellIndex is not null)
+            {
+                foreach (var entry in DellModelEntries(dellIndex, dellSystems))
+                {
+                    var (ok, size) = await FetchFileAsync(entry.Url, new ExpectedHashes(entry.Sha256, null, null), entry.Size).ConfigureAwait(false);
+                    if (ok) catalogs++;
+                    else failed++;
+                    bytes += size;
+                    Update(catalogs, files, bytes, failed, modelCount);
+                }
             }
 
             var budget = settings.MaxBytes * 8 / 10;
             foreach (var (url, size) in packageUrls)
             {
                 if (bytes + (size ?? 0) > budget) break;
-                var lookup = cache.BeginFile(new Uri(url), ExpectedHashes.None, size);
-                switch (lookup.Kind)
+                var (ok, received) = await FetchFileAsync(new Uri(url), ExpectedHashes.None, size).ConfigureAwait(false);
+                if (ok)
                 {
-                    case DriverCacheStore.LookupKind.Hit:
-                        files++;
-                        bytes += lookup.Size;
-                        break;
-                    case DriverCacheStore.LookupKind.Flight:
-                        var path = await lookup.Flight!.Done.Task.ConfigureAwait(false);
-                        if (path is null) failed++;
-                        else
-                        {
-                            files++;
-                            bytes += new FileInfo(path).Length;
-                        }
-                        break;
-                    default:
-                        failed++;
-                        break;
+                    files++;
+                    bytes += received;
                 }
+                else failed++;
                 Update(catalogs, files, bytes, failed, modelCount);
             }
             return Finish(catalogs, files, bytes, failed, modelCount,
@@ -118,8 +128,58 @@ public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cach
         }
     }
 
-    /// <summary>Catalogues consultés par ce poste et paquets proposés dans son rapport (adresses officielles seulement).</summary>
-    internal static void Collect(string rawReport, HashSet<string> catalogs, Dictionary<string, long?>? packages)
+    /// <summary>Fichier mis en cache (présent, ou téléchargé maintenant) ; taille obtenue.</summary>
+    private async Task<(bool Ok, long Size)> FetchFileAsync(Uri url, ExpectedHashes expected, long? size)
+    {
+        var lookup = cache.BeginFile(url, expected, size);
+        switch (lookup.Kind)
+        {
+            case DriverCacheStore.LookupKind.Hit:
+                return (true, lookup.Size);
+            case DriverCacheStore.LookupKind.Flight:
+                var path = await lookup.Flight!.Done.Task.ConfigureAwait(false);
+                return path is null ? (false, 0) : (true, new FileInfo(path).Length);
+            default:
+                return (false, 0);
+        }
+    }
+
+    /// <summary>
+    /// Catalogues des modèles <paramref name="systems"/> d'après l'index Dell en cache (.cab lu sans outil externe). Index
+    /// illisible : rien (journalisé) ; les postes le liront eux-mêmes et vérifieront sa signature.
+    /// </summary>
+    private List<DellModelCatalog> DellModelEntries(DriverCacheStore.CatalogResult index, IReadOnlySet<string> systems)
+    {
+        try
+        {
+            var cab = index.Path is { } p ? File.ReadAllBytes(p) : index.Body ?? [];
+            var models = ReadDellIndex(cab);
+            var found = systems.Select(s => models.GetValueOrDefault(s)).OfType<DellModelCatalog>().ToList();
+            if (found.Count < systems.Count)
+                log.LogInformation("Préchargement : {Missing} modèle(s) Dell absent(s) de l'index CatalogIndexPC ({Systems}).", systems.Count - found.Count,
+                    string.Join(", ", systems.Where(s => !models.ContainsKey(s)).Take(10)));
+            return found;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning("Préchargement : index des catalogues Dell illisible ({Message}) ; catalogues des modèles non préchargés.", ex.Message);
+            return [];
+        }
+    }
+
+    /// <summary>Catalogue retenu pour chaque modèle de l'index Dell (contenu du .cab CatalogIndexPC).</summary>
+    internal static Dictionary<string, DellModelCatalog> ReadDellIndex(byte[] cab)
+    {
+        var xml = CabinetReader.ExtractSingleFile(cab, DellCatalogIndex.MaxIndexBytes);
+        using var stream = new MemoryStream(xml);
+        return DellCatalogIndex.LatestByModel(DellCatalogIndex.Read(stream).ToList());
+    }
+
+    /// <summary>
+    /// Catalogues consultés par ce poste, paquets proposés dans son rapport (adresses officielles seulement) et identifiant
+    /// système Dell (systemSku), dont le catalogue est désigné par l'index CatalogIndexPC.
+    /// </summary>
+    internal static void Collect(string rawReport, HashSet<string> catalogs, Dictionary<string, long?>? packages, HashSet<string>? dellSystems = null)
     {
         using var doc = JsonDocument.Parse(rawReport);
         var root = doc.RootElement;
@@ -130,10 +190,13 @@ public sealed class DriverCachePrefetch(ServerStore store, DriverCacheStore cach
             var model = S("model") ?? "";
             var win11 = system.TryGetProperty("osBuild", out var b) && b.TryGetInt32(out var build) ? build >= 22000 :
                 (S("osCaption") ?? "").Contains("Windows 11", StringComparison.OrdinalIgnoreCase);
-            if (manufacturer.Contains("Dell", StringComparison.OrdinalIgnoreCase))
+            if (manufacturer.Contains("Dell", StringComparison.OrdinalIgnoreCase) || manufacturer.Contains("Alienware", StringComparison.OrdinalIgnoreCase))
             {
-                catalogs.Add("https://downloads.dell.com/catalog/CatalogPC.cab");
+                // CatalogPC.cab n'est plus régénéré par Dell (juin 2026) : les postes lisent l'index puis le catalogue de
+                // leur modèle, et ne reviennent à CatalogPC.cab qu'en repli (téléchargé alors à la demande).
+                catalogs.Add(DellCatalogIndex.Url);
                 catalogs.Add("https://downloads.dell.com/catalog/DriverPackCatalog.cab");
+                if (S("systemSku")?.ToUpperInvariant() is { } sku && DellCatalogIndex.IsSystemId(sku)) dellSystems?.Add(sku);
             }
             else if (manufacturer.StartsWith("HP", StringComparison.OrdinalIgnoreCase) || manufacturer.Contains("Hewlett", StringComparison.OrdinalIgnoreCase))
             {

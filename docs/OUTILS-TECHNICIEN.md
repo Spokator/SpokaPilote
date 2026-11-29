@@ -245,6 +245,13 @@ Quand la source du constructeur est interrogée (Dell, HP ou Lenovo, catalogue o
 l'entrée BIOS du **modèle exact** (SKU Dell, plateforme HP, type-machine Lenovo) est **toujours** lue, même sans
 `--include-firmware`, puis comparée au BIOS installé (`Win32_BIOS` : version SMBIOS et date de publication) :
 
+Dell : le catalogue lu est celui **du modèle** (comme Dell Command | Update), désigné pour le SKU système par l'index
+signé `https://downloads.dell.com/catalog/CatalogIndexPC.cab` (régénéré chaque jour) ; il est vérifié par le SHA-256
+que publie l'index et par sa signature Dell, et gardé en cache par SKU et version. L'ancien catalogue général
+`CatalogPC.cab`, que Dell ne régénère plus depuis juin 2026, ne sert plus qu'en **repli** (modèle absent de l'index,
+index ou catalogue du modèle indisponible ou refusé) : le journal l'indique, et la source Dell le signale dans le
+rapport quand l'index ou le catalogue du modèle a échoué.
+
 | Constructeur | BIOS installé (SMBIOS) | Catalogue | Règle de comparaison |
 |---|---|---|---|
 | Dell | `1.23.0` (anciens : `A12`) | `vendorVersion` du composant `BIOS` | numérique partie par partie (`1.9.0` < `1.23.0`) ; `A12` ne se compare qu'à `Axx` |
@@ -294,10 +301,12 @@ l'interface avant l'installation.
 
 Les firmwares de stations d'accueil (Dell « Docks/Stands », HP « Dock », Lenovo) et de contrôleurs Thunderbolt du
 catalogue du modèle sont listés **pour information** (jamais installés par cette fonction) uniquement si les
-**identifiants matériels** indiqués par le catalogue (Dell `PCIInfo`, HP section `<Devices>`, Lenovo `_PnPID`)
+**identifiants matériels** indiqués par le catalogue (Dell `PCIInfo` et `Generic` de `SupportedDCHDevices`, HP section `<Devices>`, Lenovo `_PnPID`)
 correspondent à un périphérique présent. Une entrée **sans identifiant matériel** (cas fréquent des stations Dell
 WD19 / WD22, reconnues par Dell Command | Update par d'autres moyens) n'est **pas** listée : deviner d'après le nom
-produirait des faux positifs. Le rapport le signale dans `firmware.notes`. La version du firmware en place n'étant pas
+produirait des faux positifs. Le rapport le signale dans `firmware.notes`. Pour la même raison, avec
+`--include-firmware`, un firmware Dell sans identifiant matériel (stations d'accueil, SSD : le catalogue d'un modèle
+liste ceux de toutes ses variantes) n'est pas proposé à l'installation. La version du firmware en place n'étant pas
 lisible de façon fiable, aucune comparaison n'est faite.
 
 ### Format JSON (objet facultatif `firmware` du rapport d'analyse)

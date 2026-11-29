@@ -22,8 +22,14 @@
   <ItemGroup>
     <!--
       Cache de pilotes : la console n'accepte que les domaines officiels que le client accepte lui-même. La liste est
-      partagée (même fichier source, sans dépendance à Windows) plutôt que recopiée ; le Dockerfile copie ce seul fichier.
+      partagée (même fichier source, sans dépendance à Windows) plutôt que recopiée ; le Dockerfile copie ces fichiers.
     -->
     <Compile Include="..\..\src\SpokaPilote.Core\Infrastructure\OfficialHosts.cs" Link="Cache\OfficialHosts.cs" />
+    <!--
+      Préchargement des catalogues Dell : lecture de l'index CatalogIndexPC.cab (format Cabinet, sans expand.exe sous
+      Linux) avec le même analyseur que le client. Fichiers sans dépendance à Windows.
+    -->
+    <Compile Include="..\..\src\SpokaPilote.Core\Infrastructure\CabinetReader.cs" Link="Cache\CabinetReader.cs" />
+    <Compile Include="..\..\src\SpokaPilote.Core\Sources\Oem\DellCatalogIndex.cs" Link="Cache\DellCatalogIndex.cs" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest baseLocation="downloads.dell.com" dateTime="2026-11-25T04:50:00-06:00" identifier="e7f4ddb2-32aa-4a7e-9e19-b1e0b35769ae" releaseID="D0T8G" version="2026.11.25" xmlns="openmanage/cm/dm">
+  <SoftwareComponent schemaVersion="3.0" releaseID="KJ61F" releaseDate="November 19, 2026" vendorVersion="1.36.0" dellVersion="1.36.0" packageType="LWXP" path="FOLDER15125653M/1/Latitude_7X40_1.36.0.exe" packageID="KJ61F" dateTime="2026-09-21T05:44:18-05:00" size="24482960" identifier="7106a6aa-1ff6-406e-bcab-a9e89ec2abda">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Latitude 7440/7640 System BIOS]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display><![CDATA[Latitude 7440;Latitude 7640]]></Display>
+      </Device>
+    </SupportedDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=KJ61F">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="2">
+      <Display lang="en"><![CDATA[Urgent]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">51ccb1baf97180c87b52f46f174bafd0</Hash>
+      <Hash algorithm="SHA256">68edea6d79d2ae84b17867385ee5d8b27af8aa4d498f928447446da788729045</Hash>
+      <Hash algorithm="SHA1">8e9b57033d3c0b0c5e7638d8c92bba9f8589997c</Hash>
+    </Cryptography>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="3.0" releaseID="666C8" releaseDate="February 09, 2023" vendorVersion="1.0.1" dellVersion="1.0.1" packageType="LWXP" path="FOLDER09495262M/1/Latitude_7X40_1.0.1.exe" packageID="666C8" dateTime="2022-06-21T21:06:04-05:00" size="24467232" identifier="ed887387-8a1f-49d9-858f-1586e404595c">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Latitude 7440/7640 System BIOS]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display><![CDATA[Latitude 7440;Latitude 7640]]></Display>
+      </Device>
+    </SupportedDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=666C8">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="1">
+      <Display lang="en"><![CDATA[Recommended]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">1a76a1d2132e06bc3570046a4bafc90f</Hash>
+      <Hash algorithm="SHA256">c992afbca1f29192fb423f200483653f1a877a57be243c9e3a609b66c8d96ce5</Hash>
+      <Hash algorithm="SHA1">866ee7b1d5c57b0aa7a150ec70c7d84f8c581512</Hash>
+    </Cryptography>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="3.0" releaseID="MYDYY" releaseDate="April 12, 2022" vendorVersion="6.0.3.30" dellVersion="A01" packageType="LWXP" path="FOLDER08374025M/1/Dell-Wireless-5931e-and-Intel-FM350-Firmware-and_MYDYY_WIN_6.0.3.30_A01.EXE" packageID="MYDYY" dateTime="2022-02-20T07:19:56-06:00" size="401837368" identifier="e28b2f45-3793-4abd-91b2-7b201e1b7213" baseBuildNumber="0">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Wireless 5931e and Intel FM350 Firmware and GNSS Driver]]></Display>
+    </Name>
+    <ComponentType value="DRVR">
+      <Display lang="en"><![CDATA[Driver]]></Display>
+    </ComponentType>
+    <Category value="CM">
+      <Display lang="en"><![CDATA[Communications]]></Display>
+    </Category>
+    <SupportedDCHDevices>
+      <Device componentID="111200" guid="14d5f308-f85e-4f01-a942-f3d92eb0f444" infType="base" componentType="DRVR" version="0.6.200.193">
+        <PCIInfo deviceID="4D75" vendorID="14C3" subDeviceID="5931" subVendorID="1028" />
+        <PCIInfo deviceID="4D75" vendorID="14C3" subDeviceID="2966" subVendorID="1028" />
+      </Device>
+      <Device componentID="111200" guid="2002e8b8-3519-4a76-b342-b45e8c9d0e46" infType="base" componentType="DRVR" version="0.6.200.193">
+        <Generic>PCI\VID_8087&amp;PID_0B5D</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B5F</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B60</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B61</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B62</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B63</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B64</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B65</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B66</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B67</Generic>
+        <Generic>PCI\VID_8087&amp;PID_0B68</Generic>
+      </Device>
+      <Device componentID="111200" guid="28d9463d-b042-4c19-9e2a-774c8ce36265" infType="extension" componentType="DRVR" id="{936512A7-B1E3-453D-A131-E82B46CD641F}" version="3500.5006.00.09" />
+      <Device componentID="111200" guid="4cc73e71-a3d0-43f2-9765-e7dc18007c8d" infType="base" componentType="DRVR" version="4.19041.5.07">
+        <Generic>PCI\VID_8087&amp;PID_0B5E</Generic>
+      </Device>
+      <Device componentID="111200" guid="89beb240-1594-45c1-80a1-0a0207632261" infType="base" componentType="DRVR" version="5.0.32.0">
+        <Generic>ACPI\INTC1073</Generic>
+      </Device>
+      <Device componentID="111200" guid="b8d57858-5616-4c5d-885a-65ddf44f147d" infType="base" componentType="DRVR" version="3500.5006.1808.1">
+        <Generic>MBFW\{2C0D5232-6016-40E0-B2C4-EA088094C750}</Generic>
+      </Device>
+    </SupportedDCHDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <SupportedOperatingSystems>
+      <OperatingSystem osCode="W21H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W21P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+    </SupportedOperatingSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=MYDYY">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="1">
+      <Display lang="en"><![CDATA[Recommended]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">4dc962c617384ef9123e92fdfaa74503</Hash>
+      <Hash algorithm="SHA256">5a605d55c4e82731efa914c072a3bdaef55eeb7e979fc07f15ba053892283eb6</Hash>
+      <Hash algorithm="SHA1">deb4dc0aec6a7b2ece24f48f8871e9bb0bb9fad9</Hash>
+    </Cryptography>
+    <AppliesTo>
+      <DeviceInformation>Driver</DeviceInformation>
+    </AppliesTo>
+    <DeviceGroup>
+      <OperatingSystem osCode="Windows10.0" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0" buildNumber="0">
+        <Display lang="en"><![CDATA[Windows 10 x64-Bit]]></Display>
+      </OperatingSystem>
+      <Device>14d5f308-f85e-4f01-a942-f3d92eb0f444</Device>
+      <Device>2002e8b8-3519-4a76-b342-b45e8c9d0e46</Device>
+      <Device>28d9463d-b042-4c19-9e2a-774c8ce36265</Device>
+      <Device>4cc73e71-a3d0-43f2-9765-e7dc18007c8d</Device>
+      <Device>89beb240-1594-45c1-80a1-0a0207632261</Device>
+      <Device>b8d57858-5616-4c5d-885a-65ddf44f147d</Device>
+    </DeviceGroup>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="3.0" releaseID="7366F" releaseDate="October 17, 2022" vendorVersion="6.3.9600.2330" dellVersion="A21" packageType="LWXP" path="FOLDER08974766M/6/Realtek-USB-Audio-DCH-Driver_7366F_WIN_6.3.9600.2330_A21_05.EXE" packageID="7366F" dateTime="2022-07-25T14:12:44-05:00" size="27678456" identifier="df5dc089-1ebd-4e3a-99f0-0c09b9909e22" baseBuildNumber="0">
+    <Name>
+      <Display lang="en"><![CDATA[Realtek USB Audio DCH Driver]]></Display>
+    </Name>
+    <ComponentType value="DRVR">
+      <Display lang="en"><![CDATA[Driver]]></Display>
+    </ComponentType>
+    <Category value="DK">
+      <Display lang="en"><![CDATA[Docks/Stands]]></Display>
+    </Category>
+    <SupportedDCHDevices>
+      <Device componentID="103620" guid="21ec455c-2f0f-4d30-b46b-00cdbfa6a5e2" infType="base" componentType="DRVR" version="6.3.9600.2330">
+        <Generic>USB\VID_0BDA&amp;PID_4001&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_4008&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_400E&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_4014&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_4016&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_402D&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_402E&amp;REV_0001&amp;MI_00</Generic>
+        <Generic>USB\VID_0BDA&amp;PID_4C63&amp;REV_0001&amp;MI_00</Generic>
+      </Device>
+    </SupportedDCHDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <SupportedOperatingSystems>
+      <OperatingSystem osCode="W21H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W21P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="IOTL4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-bit LTSC2021]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="IOTL3" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+    </SupportedOperatingSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=7366F">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="1">
+      <Display lang="en"><![CDATA[Recommended]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">de59946587e36eb2a1c2630c774bb3a5</Hash>
+      <Hash algorithm="SHA256">b7cd218a544bf75bd5e560707acddd7584794d9036c206634c24d44a3f1f4bbb</Hash>
+      <Hash algorithm="SHA1">a477f1998f8102d4131d32992802ce6451af81eb</Hash>
+    </Cryptography>
+    <AppliesTo>
+      <DeviceInformation>Realtek USB Audio</DeviceInformation>
+    </AppliesTo>
+    <DeviceGroup>
+      <OperatingSystem osCode="Windows10" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0" buildNumber="0">
+        <Display lang="en"><![CDATA[Windows 10 x64-Bit]]></Display>
+      </OperatingSystem>
+      <Device>21ec455c-2f0f-4d30-b46b-00cdbfa6a5e2</Device>
+    </DeviceGroup>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="3.0" releaseID="9JJYT" releaseDate="March 16, 2023" vendorVersion="1.0.13.19" dellVersion="A03" packageType="LWXP" path="FOLDER09641023M/1/Dell-Universal-Dock-UD22-Firmware-Update-Utility_9JJYT_WIN_1.0.13.19_A03.EXE" packageID="9JJYT" dateTime="2022-10-24T23:32:31-05:00" size="88275048" identifier="71ea1592-af96-4490-8749-484a37eee3cf">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Universal Dock UD22 Firmware Update Utility]]></Display>
+    </Name>
+    <ComponentType value="FRMW">
+      <Display lang="en"><![CDATA[Firmware]]></Display>
+    </ComponentType>
+    <Category value="DK">
+      <Display lang="en"><![CDATA[Docks/Stands]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="111910" embedded="false">
+        <Display><![CDATA[Dell Universal Dock (UD22) Firmware Update Utility]]></Display>
+      </Device>
+    </SupportedDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <SupportedOperatingSystems>
+      <OperatingSystem osCode="W21P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P2" osVendor="Microsoft" osArch="x86" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 32-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+    </SupportedOperatingSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=9JJYT">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="1">
+      <Display lang="en"><![CDATA[Recommended]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">ab3fd9097f1b67d295fc1de0b9d46a5a</Hash>
+      <Hash algorithm="SHA256">aaec9050b1ae31321e6f8718a5125066b9f9495ad404a454d35546b8d495f283</Hash>
+      <Hash algorithm="SHA1">ed82a116176b2e495df0b5d15cff165670a11a0a</Hash>
+    </Cryptography>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="3.0" releaseID="W1RMW" releaseDate="June 04, 2021" vendorVersion="4.2.1" dellVersion="A00" packageType="LWXP" path="FOLDER07414802M/3/Dell-Command-Update-Application-for-Windows-10_W1RMW_WIN_4.2.1_A00_02.EXE" packageID="W1RMW" dateTime="2021-05-07T07:00:27-05:00" size="31377720" identifier="c5505903-d0a1-4d0e-acc8-b996299aebf5">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Command | Update Application for Windows 10]]></Display>
+    </Name>
+    <ComponentType value="APAC">
+      <Display lang="en"><![CDATA[Application]]></Display>
+    </ComponentType>
+    <Category value="SM">
+      <Display lang="en"><![CDATA[Systems Management]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="107174" embedded="false">
+        <Display><![CDATA[Dell Command | Update]]></Display>
+      </Device>
+    </SupportedDevices>
+    <SupportedSystems>
+      <Brand key="28" prefix="LAT">
+        <Display lang="en"><![CDATA[Latitude]]></Display>
+        <Model systemID="0C0C">
+          <Display lang="en"><![CDATA[Latitude 7440]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <SupportedOperatingSystems>
+      <OperatingSystem osCode="W21H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10H2" osVendor="Microsoft" osArch="x86" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 32-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="IOT01" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W21P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 11]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P2" osVendor="Microsoft" osArch="x86" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 32-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10H4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="W10P4" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="IOTL3" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+      <OperatingSystem osCode="WEL16" osVendor="Microsoft" osArch="x64" majorVersion="10" minorVersion="0" spMajorVersion="0" spMinorVersion="0">
+        <Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display>
+      </OperatingSystem>
+    </SupportedOperatingSystems>
+    <ImportantInfo URL="https://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=W1RMW">
+      <Display lang="en"><![CDATA[NA]]></Display>
+    </ImportantInfo>
+    <Criticality value="1">
+      <Display lang="en"><![CDATA[Recommended]]></Display>
+    </Criticality>
+    <Cryptography>
+      <Hash algorithm="MD5">f564e7d5bae7c7c50c29e40cd79566cc</Hash>
+      <Hash algorithm="SHA256">5de3acd5078ea7039413874226f95e57309123d3e88660b6ff9d0c7a7ef3c50b</Hash>
+      <Hash algorithm="SHA1">623ecc813b6ca1f9fb4b547bb187d85793735789</Hash>
+    </Cryptography>
+    <SharedModules>
+      <SharedModule moduleID="107714" />
+    </SharedModules>
+  </SoftwareComponent>
+</Manifest>
