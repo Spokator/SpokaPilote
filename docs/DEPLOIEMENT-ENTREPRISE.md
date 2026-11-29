@@ -337,6 +337,9 @@ connues (avec un avertissement dans le journal).
 | `extraTrustedHosts` · `extraTrustedPublishers` | `[]` | domaines / éditeurs supplémentaires autorisés ; un éditeur s'écrit avec sa forme juridique, tel qu'il apparaît dans le certificat (`O=`) : « Fabrikam, Inc. », pas « Fabrikam » (4.0.1 : correspondance exacte) |
 | `printerCatalogUrl` | — | catalogue d'imprimantes de l'organisation (HTTPS) |
 | `catalogConcurrency` | `4` | requêtes simultanées vers les catalogues |
+| `updateSource` | `github` | (4.2) source des mises à jour de SpokaPilote : `github` (par la console quand elle est configurée), `console` (postes sans Internet) ou un dossier interne `\\serveur\partage\SpokaPilote` / `https://serveur/maj/` avec `SHA256SUMS` (§ 16) |
+| `updateSourceTrust` | `strict` | (4.2) `console` : accepter l'empreinte relayée par la console quand GitHub est injoignable — risque documenté au § 16 |
+| `updateCheckIntervalHours` | `24` | (4.2) vérification automatique du bandeau de l'interface, au plus une fois par intervalle (1 à 720 h), étalée au hasard |
 
 Avec le kit : `-SettingsTemplate` (fichier JSON fusionné), puis `-ServerUrl`, `-RepositoryPath` (remplace la liste),
 `-PolicySource`, `-UseConsoleCache`. Les autres clés du poste sont conservées ; une valeur `null` dans le modèle retire
@@ -389,6 +392,7 @@ rien. Ne journalisez pas la sortie de `spokapilote config` d'un poste en 4.0.0 :
   [CONSOLE-CENTRALE.md](CONSOLE-CENTRALE.md#actions-planifiées-31)) passent par l'agent et se pilotent par groupe.
 - **Cache de pilotes de la console** (`useConsoleCache`) : chaque fichier officiel n'est téléchargé qu'une fois pour
   tout le site au lieu d'une fois par poste.
+- **Mises à jour de SpokaPilote** (4.2) : relais de la console, dossier interne, étalement — § 16.
 - **Analyse initiale** (`-InitialScan`) : des milliers d'analyses simultanées sont étalées naturellement par Intune et
   MECM ; si un afflux sature la console, elle répond `503` avec un délai et le poste garde son rapport local (voir
   « Afflux de postes » au § 11 de [CONSOLE-CENTRALE.md](CONSOLE-CENTRALE.md#afflux-de-postes-coupure-de-courant-campagne-danalyses)).
@@ -543,3 +547,139 @@ laisse aucune tâche (versions postérieures à 4.0.0).
   désinstalleur. `Test-DeploymentKit.ps1` (§ 14) fait cette recette ; menez-la avant le premier anneau.
 - Le kit ne règle pas `spokaprint.json` (réglages propres à SpokaPrint) : `spokaprint config set`.
 - PowerShell à distance : pas d'accès aux partages depuis la session (double saut) ; le kit doit être copié sur le poste.
+
+## 16. Mises à jour sur un grand parc
+
+### Le problème
+
+Jusqu'à la 4.1, chaque poste demande la dernière version à l'**API GitHub**, qui n'accepte sans authentification que
+**60 requêtes par heure et par adresse IP publique** ; une requête conditionnelle (`If-None-Match`) qui reçoit `304`
+compte aussi (mesuré en novembre 2026 : 59 → 58 requêtes restantes). Une vérification par poste et par jour, parfaitement
+étalée, plafonne donc à 1 440 postes par adresse IP — environ 500 avec des postes allumés aux heures de bureau. Au-delà,
+les vérifications échouent (`403`), et chaque poste télécharge ~50 Mo depuis GitHub. Beaucoup de réseaux interdisent
+de surcroît l'accès direct à Internet depuis les postes.
+
+### Ce que fait la 4.2
+
+- **Découverte sans quota** : le poste lit la dernière version par la redirection de
+  `https://github.com/<dépôt>/releases/latest` (page web, hors limite de l'API), et — seulement s'il y a une version
+  plus récente — les fichiers et leurs **empreintes SHA-256 calculées par GitHub** sur la page de la Release
+  (`releases/expanded_assets/<tag>`, hors limite elle aussi). L'API ne sert qu'en dernier recours, avec `If-None-Match`.
+  En régime normal, un poste à jour ne fait **aucun appel à l'API**.
+- **Relais de la console** (console 4.2, [CONSOLE-CENTRALE.md, § 13](CONSOLE-CENTRALE.md#13-relais-des-mises-à-jour)) :
+  la console interroge GitHub une fois par heure pour tout le parc ; les postes (jeton d'enrôlement) lui demandent la
+  dernière version, puis l'installeur à son **cache de fichiers** : un seul téléchargement Internet par site.
+- **Limitation** (`403`/`429`) : plus aucune requête jusqu'à l'heure de reprise annoncée par GitHub (plus un délai
+  aléatoire de 0 à 5 minutes pour ne pas revenir tous ensemble), une seule ligne de journal, dernier résultat conservé ;
+  `self-update` l'explique (« limite de GitHub atteinte…, nouvel essai après 10:42 »).
+- **Étalement** : le bandeau de l'interface vérifie au plus une fois par `updateCheckIntervalHours` (24 h), plus un
+  délai aléatoire (jusqu'au quart de l'intervalle, 4 h au plus) ; entre deux, il montre le dernier résultat connu sans
+  rien demander. `self-update`, la tâche distante « Mettre à jour SpokaPilote » et le bouton « Rechercher » de la page
+  Paramètres vérifient tout de suite (sauf pendant une limitation).
+
+### Choisir la source : `updateSource`
+
+| Valeur | Pour qui | Découverte | Installeur (octets) |
+|---|---|---|---|
+| `github` (défaut) | postes qui joignent `github.com` | relais de la console si configurée (`serverUrl` + jeton), sinon GitHub | cache de la console, sinon GitHub |
+| `console` | postes **sans accès à Internet** | relais de la console (obligatoire) | cache de la console |
+| `\\serveur\partage\SpokaPilote`, `D:\maj`, `https://serveur/maj/` | réseaux isolés, validation interne des versions | `SHA256SUMS` du dossier | le dossier |
+
+```powershell
+spokapilote config set UpdateSource console
+spokapilote config set UpdateSource \\srv-fichiers\maj$\SpokaPilote
+spokapilote config set UpdateSource github           # retour au défaut (la clé est retirée)
+spokapilote self-update --check                      # 0 : à jour, 10 : version disponible, 1 : impossible ou refusée
+spokapilote server status                            # source configurée + état du relais de la console
+```
+
+Ces réglages ne sont modifiables que par les administrateurs (`settings.json` du poste, 4.0.1) : ils désignent ce que
+la tâche SYSTEM installe. Une configuration restaurée de la quarantaine qui les contient est signalée comme les autres
+réglages qui étendent la confiance.
+
+### Modèle de confiance
+
+La **découverte** (« quelle est la dernière version ? ») peut venir de n'importe quelle source : au pire, une source
+malveillante cache une version, ou en annonce une qui sera refusée. L'**empreinte** qui autorise le lancement de
+l'installeur (en SYSTEM pour la tâche distante) ne vient que, dans cet ordre :
+
+1. **de GitHub, lu directement par le poste** (page de la Release ou API, en HTTPS vers `github.com` /
+   `api.github.com` exactement, pour le dépôt du produit) ;
+2. **du `SHA256SUMS` du dossier interne** configuré par l'administrateur (`updateSource`) ;
+3. à défaut, de **rien** : l'installeur doit alors être signé (Authenticode, signature valide) par **l'éditeur de la
+   version installée**, déclarer le **même produit** et **la version annoncée**, plus récente que l'installée. Cette
+   voie n'existe que si la version installée est signée — les Releases actuelles ne le sont pas
+   ([SIGNATURE.md](SIGNATURE.md)) ;
+4. ou, **par choix explicite** `updateSourceTrust = console`, de l'empreinte relayée par la console.
+
+Sinon **rien n'est téléchargé** : `self-update` et la tâche distante l'expliquent et indiquent les solutions ; le
+bandeau ne s'affiche pas. Dans tous les cas, l'installeur est vérifié (taille, SHA-256, signature s'il est signé ou si
+la version installée l'est) avant d'être renommé, puis **de nouveau sous verrou** juste avant son lancement.
+
+Pourquoi la console seule ne suffit pas : elle relaie l'empreinte publiée par GitHub, mais une console compromise
+(ou un serveur qui se fait passer pour elle avec un certificat valide) pourrait forger à la fois l'installeur et son
+empreinte, et faire exécuter n'importe quel programme en SYSTEM sur tout le parc. D'où :
+
+| Console compromise qui… | Résultat sur le poste |
+|---|---|
+| sert un installeur modifié (cache) | refusé (empreinte de GitHub), puis téléchargé directement depuis GitHub |
+| annonce une empreinte différente de GitHub | ignorée, avertissement « Empreinte relayée par la console DIFFÉRENTE… » |
+| annonce une version ou un fichier inexistants sur GitHub | refusé, avertissement « …introuvable sur GitHub » |
+| annonce la Release d'un autre produit, ou un fichier hors de `github.com/<dépôt>/releases/download/<tag>/` | réponse refusée, avertissement |
+| ressert un ancien installeur signé (version en cours signée, GitHub injoignable) | refusé : version déclarée différente ou non plus récente |
+| répond « à jour » alors qu'une version existe | **non détecté** : la mise à jour attend (la console peut déjà davantage : actions à distance, politique) |
+| avec `updateSourceTrust = console` et GitHub injoignable | **installeur exécuté** : c'est le risque accepté par ce réglage |
+
+**`updateSourceTrust = console`** : réservez-le aux réseaux sans accès à `github.com` dont la console est aussi bien
+protégée que vos outils de déploiement (elle devient l'équivalent d'un serveur de distribution de logiciels : HTTPS
+avec un certificat de votre PKI, hôte durci, comptes nominatifs, journal d'audit). Préférez un **dossier interne**, ou
+un poste relais : `self-update --check` sur un poste qui joint GitHub, puis copie de l'installeur et de son empreinte
+dans le dossier interne.
+
+### Dossier interne (réseaux sans Internet)
+
+```text
+\\srv-fichiers\maj$\SpokaPilote\
+  SpokaPilote-Setup-4.2.0.exe   SpokaPilote-Installer-4.2.0-arm64.exe   SHA256SUMS
+```
+
+- Même format que le kit (§ 2) : `<sha256>  <fichier>` par ligne ; mêmes commandes pour le créer, après avoir comparé
+  les installeurs aux empreintes publiées par GitHub. Un nom avec un chemin (`..\x.exe`) ou deux empreintes pour un
+  même nom : tout le fichier est refusé.
+- Le poste prend la version **la plus récente dont l'installeur de son architecture est listé** (noms officiels :
+  `SpokaPilote-Setup-X.Y.Z.exe`, `SpokaPilote-Installer-X.Y.Z-arm64.exe`, archives portables
+  `SpokaPilote-Portable-X.Y.Z-x64.zip`). Pour SpokaPrint : `SpokaPrint-Setup-X.Y.Z.exe`, dans son propre dossier.
+- Il copie l'installeur dans un dossier local, vérifie **cette copie** (SHA-256 du `SHA256SUMS`, signature si
+  l'installeur est signé ou si la version installée l'est, version et produit déclarés par l'installeur s'il les
+  déclare), puis la revérifie sous verrou juste avant de la lancer.
+- **Confiance = les personnes qui peuvent écrire dans le dossier** : le `SHA256SUMS` voisin protège d'un fichier abîmé
+  ou remplacé seul, pas de quelqu'un qui peut réécrire les deux. Droits : **lecture** pour *Ordinateurs du domaine*
+  (la tâche SYSTEM lit avec le compte ordinateur) et les techniciens, **écriture** pour les seuls administrateurs du
+  déploiement. Avec des Releases signées, la signature de l'éditeur est en plus exigée dès que la version installée est
+  signée.
+- Adresse HTTPS : même contenu servi par un serveur web interne, sans redirection (refusée) ni authentification ;
+  HTTP n'est accepté que vers `localhost`.
+
+### SpokaPrint
+
+Même moteur, mêmes réglages dans le `settings.json` de SpokaPrint (`%ProgramData%\SpokaPrint`), dépôt
+`Spokator/SpokaPrint`, produit `spokaprint` pour le relais de la console. L'API publique est inchangée
+(`UpdateChecker.CheckAsync(version)` suit désormais la source configurée et renvoie une mise à jour non installable
+avec `TrustProblem` renseigné ; `DownloadAsync` la refuse). À reprendre dans SpokaPrint, à la prochaine compilation
+contre ce moteur : vérification du bandeau par `UpdateChecker.CheckForUpdatesAsync(version, automatic: true)`
+(intervalle et étalement), affichage de `UpdateCheckResult.Message` en cas d'échec, et un installeur dont la ressource
+de version déclare `SpokaPrint` et la version (défaut d'Inno Setup : `AppName`, `VersionInfoVersion`).
+
+### Limites
+
+- **Voie « signature seule »** inactive tant que les Releases ne sont pas signées : sans `github.com`, il faut un
+  dossier interne (ou `updateSourceTrust = console`).
+- **Interface non élevée** : elle n'a pas le jeton de la console (lisible des seuls administrateurs) ; elle vérifie
+  directement sur GitHub (`github`), dans le dossier interne, ou — `console` — ne vérifie pas (la mise à jour passe par
+  la tâche distante, Intune ou le kit ; lancée en administrateur, l'interface utilise la console).
+- La lecture de la page de la Release dépend de sa mise en page : un changement de GitHub ne donne jamais une mauvaise
+  empreinte (un bloc ambigu n'en donne aucune), seulement un repli sur l'API.
+- `github.com` limite aussi les accès anonymes (seuils non publiés, réponse `429` gérée comme ci-dessus) : au-delà de
+  quelques centaines de postes par adresse IP, utilisez le relais de la console.
+- Archive portable : toujours avec une empreinte de confiance (GitHub ou dossier interne), jamais par la seule signature.
+
