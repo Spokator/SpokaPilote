@@ -15,8 +15,10 @@ COPY server/SpokaPilote.Server/SpokaPilote.Server.csproj server/SpokaPilote.Serv
 RUN dotnet restore server/SpokaPilote.Server/SpokaPilote.Server.csproj
 
 COPY server/SpokaPilote.Server/ server/SpokaPilote.Server/
-# Liste des domaines officiels partagée avec le client (cache de pilotes).
-COPY src/SpokaPilote.Core/Infrastructure/OfficialHosts.cs src/SpokaPilote.Core/Infrastructure/
+# Fichiers partagés avec le client : domaines officiels (cache de pilotes), lecture de l'index des catalogues Dell
+# (préchargement du catalogue de chaque modèle).
+COPY src/SpokaPilote.Core/Infrastructure/OfficialHosts.cs src/SpokaPilote.Core/Infrastructure/CabinetReader.cs src/SpokaPilote.Core/Infrastructure/
+COPY src/SpokaPilote.Core/Sources/Oem/DellCatalogIndex.cs src/SpokaPilote.Core/Sources/Oem/
 RUN dotnet publish server/SpokaPilote.Server/SpokaPilote.Server.csproj \
       -c Release -o /app --no-restore -p:UseAppHost=false
 

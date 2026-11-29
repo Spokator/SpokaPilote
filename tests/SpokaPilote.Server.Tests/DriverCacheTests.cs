@@ -675,7 +675,7 @@ public sealed class DriverCacheTests : IDisposable
         var r = await _host.Client(AgentToken).PostAsync("/api/reports", Json(report.ToJsonString()));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         _origin.Add(DellFile, Bytes(2000));
-        _origin.Add("https://downloads.dell.com/catalog/CatalogPC.cab", Bytes(3000));
+        _origin.Add("https://downloads.dell.com/catalog/CatalogIndexPC.cab", Bytes(3000));
         _origin.Add("https://downloads.dell.com/catalog/DriverPackCatalog.cab", Bytes(3000, 7));
 
         var prefetch = _host.Factory.Services.GetRequiredService<DriverCachePrefetch>();
@@ -684,6 +684,7 @@ public sealed class DriverCacheTests : IDisposable
         Assert.Equal(1, status.Files);
         Assert.Equal(0, status.Failed);
         Assert.Equal(1, Store.Stats().Files);
+        Assert.Equal(0, _origin.Count("https://downloads.dell.com/catalog/CatalogPC.cab")); // plus régénéré par Dell : plus préchargé
 
         // L'action d'administration est consignée.
         var accepted = await _host.Client(AdminToken).PostAsync("/api/cache/prefetch", Json(new { all = true }));
@@ -711,5 +712,96 @@ public sealed class DriverCacheTests : IDisposable
         catalogs.Clear();
         DriverCachePrefetch.Collect("""{ "system": { "manufacturer": "LENOVO", "model": "21CBCTO1WW", "osBuild": 19045 } }""", catalogs, null);
         Assert.Empty(catalogs);
+
+        // Dell : index des catalogues par modèle (et non plus CatalogPC.cab, figé depuis juin 2026) et systemSku du poste.
+        catalogs.Clear();
+        var systems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        DriverCachePrefetch.Collect("""{ "system": { "manufacturer": "Dell Inc.", "model": "Latitude 7440", "systemSku": "0c0c" } }""", catalogs, null, systems);
+        DriverCachePrefetch.Collect("""{ "system": { "manufacturer": "Dell Inc.", "model": "Latitude 7440", "systemSku": "../x" } }""", catalogs, null, systems);
+        Assert.Equal(["https://downloads.dell.com/catalog/CatalogIndexPC.cab", "https://downloads.dell.com/catalog/DriverPackCatalog.cab"], catalogs.Order());
+        Assert.Equal(["0C0C"], systems);
+    }
+
+    /// <summary>.cab MSZIP construit par makecab.exe (outil Windows), comme les catalogues Dell.</summary>
+    private static byte[] MakeCab(string xml, string innerName)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "spokapilote-cab-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = Path.Combine(dir, innerName);
+            File.WriteAllText(source, xml, Encoding.Unicode);
+            var cab = Path.Combine(dir, "out.cab");
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "makecab.exe"), $"\"{source}\" \"{cab}\"")
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+            })!;
+            p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            Assert.Equal(0, p.ExitCode);
+            return File.ReadAllBytes(cab);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Prefetch_downloads_the_Dell_index_and_the_catalog_of_each_model_seen_pinned_by_its_SHA256()
+    {
+        const string modelUrl = "https://downloads.dell.com/FOLDER15282271M/1/Latitude_0C0C.cab";
+        var model = Bytes(4000, 3);
+        var index = $"""
+            <?xml version="1.0" encoding="utf-16"?>
+            <ManifestIndex baseLocation="downloads.dell.com" version="2026.11.26" xmlns="openmanage/cm/dm">
+              <GroupManifest type="MTPDK" id="g1" latest="m1">
+                <SupportedSystems><Brand key="28" prefix="LAT"><Model systemID="0C0C" systemIDType="BIOS" /></Brand></SupportedSystems>
+                <ManifestInformation id="m1" version="2026.11.25" path="FOLDER15282271M/1/Latitude_0C0C.cab" size="{model.Length}">
+                  <Cryptography><Hash algorithm="SHA256">{Sha256(model)}</Hash></Cryptography>
+                </ManifestInformation>
+              </GroupManifest>
+              <GroupManifest type="MTPDK" id="g2" latest="m2">
+                <SupportedSystems><Brand key="28" prefix="LAT"><Model systemID="0B05" systemIDType="BIOS" /></Brand></SupportedSystems>
+                <ManifestInformation id="m2" version="2026.11.25" path="FOLDER15282271M/1/Latitude_0B05.cab" size="10">
+                  <Cryptography><Hash algorithm="SHA256">{Sha256(Bytes(10))}</Hash></Cryptography>
+                </ManifestInformation>
+              </GroupManifest>
+            </ManifestIndex>
+            """;
+        var report = JsonNode.Parse(ReportFixture.Typical("PC-02").Json())!.AsObject();
+        report["system"]!["model"] = "Latitude 7440";
+        report["system"]!["systemSku"] = "0C0C";
+        Assert.Equal(HttpStatusCode.OK, (await _host.Client(AgentToken).PostAsync("/api/reports", Json(report.ToJsonString()))).StatusCode);
+        _origin.Add("https://downloads.dell.com/catalog/CatalogIndexPC.cab", MakeCab(index, "CatalogIndexPC.xml"));
+        _origin.Add("https://downloads.dell.com/catalog/DriverPackCatalog.cab", Bytes(3000, 7));
+        _origin.Add(modelUrl, model);
+
+        var status = await _host.Factory.Services.GetRequiredService<DriverCachePrefetch>().RunAsync(["Latitude 7440"], all: false, packages: false);
+        Assert.Equal(3, status.Catalogs); // index, DriverPackCatalog, catalogue du Latitude 7440
+        Assert.Equal(0, status.Failed);
+        Assert.Equal(1, _origin.Count(modelUrl));
+        Assert.Equal(0, _origin.Count("https://downloads.dell.com/FOLDER15282271M/1/Latitude_0B05.cab")); // modèle absent du parc
+
+        // Le poste le demande comme un fichier épinglé par l'empreinte de l'index : servi depuis le cache.
+        var served = await _host.Client(AgentToken).GetAsync(FileRoute(modelUrl, Sha256(model)));
+        Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+        Assert.Equal("hit", served.Headers.GetValues("X-SpokaPilote-Cache").Single());
+        Assert.Equal(model, await served.Content.ReadAsByteArrayAsync());
+        Assert.Equal(1, _origin.Count(modelUrl));
+    }
+
+    [Fact]
+    public async Task Prefetch_with_an_unreadable_Dell_index_skips_the_model_catalogs()
+    {
+        var report = JsonNode.Parse(ReportFixture.Typical("PC-03").Json())!.AsObject();
+        report["system"]!["systemSku"] = "0A6B";
+        Assert.Equal(HttpStatusCode.OK, (await _host.Client(AgentToken).PostAsync("/api/reports", Json(report.ToJsonString()))).StatusCode);
+        _origin.Add("https://downloads.dell.com/catalog/CatalogIndexPC.cab", Bytes(3000));
+        _origin.Add("https://downloads.dell.com/catalog/DriverPackCatalog.cab", Bytes(3000, 7));
+        var status = await _host.Factory.Services.GetRequiredService<DriverCachePrefetch>().RunAsync(["Latitude 7420"], all: false, packages: false);
+        Assert.Equal(2, status.Catalogs);
+        Assert.Equal(0, status.Failed);
     }
 }
