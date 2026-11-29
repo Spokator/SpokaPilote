@@ -126,6 +126,22 @@ public sealed class HealthInfo
 }
 
 /// <summary>
+/// Gestion des pilotes par l'entreprise signalée par le poste (4.2 : objet facultatif « managedDriverPolicy » du rapport) :
+/// Intune, WSUS, stratégies de groupe. Lecture tolérante ; le détail complet reste dans le rapport brut.
+/// </summary>
+public sealed class ManagedDriverInfo
+{
+    /// <summary>None, Wsus, WindowsUpdateExcluded, Mdm (texte tel quel, valeur inconnue conservée).</summary>
+    public string? Mode { get; set; }
+    public bool? Respect { get; set; }
+    public string? Summary { get; set; }
+    public List<string> Managers { get; set; } = new();
+    /// <summary>Propositions laissées à la gestion de l'entreprise (comprises dans <see cref="MachineReport.Blocked"/>).</summary>
+    public int SuppressedCandidates { get; set; }
+    public int RestrictedDevices { get; set; }
+}
+
+/// <summary>
 /// Rapport normalisé d'un poste : uniquement ce qui sert à la console (quelques Ko au lieu des ~200 Ko du rapport brut),
 /// avec les indicateurs déjà calculés.
 /// </summary>
@@ -146,6 +162,8 @@ public sealed class MachineReport
     public List<OutcomeEntry>? Installation { get; set; }
     /// <summary>Santé du poste (null = rapport sans objet « health »).</summary>
     public HealthInfo? Health { get; set; }
+    /// <summary>Gestion des pilotes par l'entreprise (null = rapport antérieur à 4.2 ou sans objet « managedDriverPolicy »).</summary>
+    public ManagedDriverInfo? ManagedDriverPolicy { get; set; }
 
     /// <summary>Périphériques en erreur à cause d'un pilote (hors pannes matérielles).</summary>
     public int DriverProblems => ProblemDevices.Count(d => !d.IsHardwareFault);
