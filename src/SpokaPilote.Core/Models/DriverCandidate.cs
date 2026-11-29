@@ -92,6 +92,11 @@ public sealed class DriverCandidate
     public string? BlockedReason { get; set; }
     /// <summary>Retenu par la diffusion par anneaux de la console (anneau pas encore autorisé, ou version suspendue) : jamais installé.</summary>
     public bool HeldByRollout { get; set; }
+    /// <summary>
+    /// Bloqué par la gestion des pilotes de l'entreprise (Intune, WSUS, stratégies de groupe, restrictions d'installation de
+    /// périphériques ; voir <see cref="Inventory.ManagedDriverPolicy"/>) plutôt que par la politique de pilotes : jamais installé.
+    /// </summary>
+    public bool BlockedByManagement { get; set; }
     /// <summary>Date à laquelle la version sera disponible pour l'anneau du poste (retenue datée), sinon null.</summary>
     public DateTimeOffset? RolloutAvailableAt { get; set; }
     /// <summary>Anneau du poste (null : non identifié par la console, ou sans anneau).</summary>

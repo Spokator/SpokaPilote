@@ -16,8 +16,21 @@ public sealed class Settings
     public List<string> RepositoryPaths { get; set; } = new();
 
     public bool UseWindowsUpdate { get; set; } = true;
-    /// <summary>Interroge directement Windows Update même si la machine est gérée par WSUS (WSUS n'approuve souvent pas les pilotes).</summary>
+    /// <summary>
+    /// Interroge directement Windows Update même si la machine est gérée par WSUS (WSUS n'approuve souvent pas les pilotes).
+    /// Sans effet quand l'organisation fait passer les pilotes par WSUS et que <see cref="RespectManagedDriverPolicy"/> est vrai.
+    /// </summary>
     public bool WindowsUpdateBypassWsus { get; set; } = true;
+
+    // --- Cohabitation avec Intune, WSUS et les stratégies de groupe (docs/POLITIQUE.md) ---------------------------------
+    /// <summary>
+    /// Respecter la gestion des pilotes déjà en place (Intune / Windows Update for Business, WSUS, GPO « Ne pas inclure les
+    /// pilotes », restrictions d'installation de périphériques) : vrai par défaut. Faux : la gestion n'est que signalée (les
+    /// restrictions d'installation restent appliquées, Windows les impose). La politique de pilotes
+    /// (settings.respectManagedDriverPolicy) l'emporte sur ce réglage.
+    /// </summary>
+    public bool RespectManagedDriverPolicy { get; set; } = true;
+    // ---------------------------------------------------------------------------------------------------------------------
     public bool UseMicrosoftCatalog { get; set; } = true;
     public bool UseOemCatalogs { get; set; } = true;
     public bool IncludeBiosAndFirmware { get; set; } = false;
