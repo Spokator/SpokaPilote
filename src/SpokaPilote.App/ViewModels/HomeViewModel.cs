@@ -204,8 +204,46 @@ public sealed class HomeViewModel : ObservableObject
     public string ProblemDevicesLabel => ProblemDevices == 1 ? Loc.T("1 périphérique en erreur") : Loc.F("{0} périphériques en erreur", ProblemDevices);
     public RelayCommand ShowDevicesCommand { get; }
 
-    /// <summary>Pilotes bloqués ou retenus par la politique (non installables) : signalés pour qu'on sache où voir pourquoi.</summary>
-    private int BlockedCount => Scan?.Candidates.Count(c => c.BlockedReason is not null) ?? 0;
+    /// <summary>
+    /// Pilotes bloqués ou retenus par la politique (non installables) : signalés pour qu'on sache où voir pourquoi. Ceux que
+    /// laisse la gestion de l'entreprise (Intune, WSUS, GPO) sont expliqués par la ligne « Gestion des pilotes ».
+    /// </summary>
+    private int BlockedCount => Scan?.Candidates.Count(c => c.BlockedReason is not null && !c.BlockedByManagement) ?? 0;
+
+    // ------------------------------------------------------------------ gestion des pilotes par l'entreprise (information)
+
+    public bool HasManagedPolicy => Scan?.ManagedPolicy is { IsManaged: true };
+    /// <summary>« Les pilotes de ce poste sont gérés par Intune : SpokaPilote les analyse sans les installer... ».</summary>
+    public string ManagedPolicyText => Scan?.ManagedPolicy is { IsManaged: true } m ? DescribeManaged(m) : "";
+
+    /// <summary>Gestion des pilotes par l'entreprise en langage simple (Accueil, Paramètres).</summary>
+    internal static string DescribeManaged(Core.Inventory.ManagedDriverPolicy m)
+    {
+        var parts = new List<string>();
+        if (m.Mode != Core.Inventory.ManagedDriverMode.None && !m.Respect)
+            parts.Add(Loc.F("Gestion des pilotes par l'entreprise détectée ({0}), mais non respectée (réglage désactivé) : SpokaPilote installe quand même.",
+                string.Join(", ", m.Managers)));
+        else
+            switch (m.Mode)
+            {
+                case Core.Inventory.ManagedDriverMode.Mdm:
+                    parts.Add(Loc.F("Les pilotes de ce poste sont gérés par {0} : SpokaPilote les analyse sans les installer (le dépôt de l'entreprise reste utilisable). Pour changer : « Respecter la gestion des pilotes de l'entreprise » (Paramètres, administrateur) ou la politique de pilotes.", m.MdmLabel));
+                    break;
+                case Core.Inventory.ManagedDriverMode.WindowsUpdateExcluded:
+                    parts.Add(Loc.F("L'entreprise exclut les pilotes de Windows Update sur ce poste ({0}) : SpokaPilote n'installe pas non plus de pilote Windows Update ni du catalogue Microsoft.", m.ExclusionSource ?? "GPO"));
+                    break;
+                case Core.Inventory.ManagedDriverMode.Wsus:
+                    parts.Add(Loc.F("Les pilotes Microsoft de ce poste sont distribués par WSUS ({0}) : Windows Update est interrogé par WSUS (pilotes approuvés seulement), sans le catalogue Microsoft.", m.WsusServer ?? "WSUS"));
+                    break;
+            }
+        if (m.DeviceInstallRestrictions?.IsActive == true)
+            parts.Add(Loc.T("Restrictions d'installation de périphériques actives : aucun pilote n'est tenté pour un périphérique refusé."));
+        if (m.SuppressedCandidates > 0)
+            parts.Add(m.SuppressedCandidates == 1
+                ? Loc.T("1 pilote laissé à la gestion de l'entreprise (Pilotes › Bloqués).")
+                : Loc.F("{0} pilotes laissés à la gestion de l'entreprise (Pilotes › Bloqués).", m.SuppressedCandidates));
+        return string.Join(" ", parts);
+    }
 
     public string Headline
     {
