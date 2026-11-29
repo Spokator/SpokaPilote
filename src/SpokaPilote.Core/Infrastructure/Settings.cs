@@ -78,6 +78,25 @@ public sealed class Settings
     /// </summary>
     public string NvidiaBranch { get; set; } = "studio";
 
+    // ---- Mises à jour de SpokaPilote (4.2) : voir Online/UpdateSource.cs et docs/DEPLOIEMENT-ENTREPRISE.md
+    /// <summary>
+    /// Source des mises à jour : null ou « github » (défaut : Releases GitHub, par la console quand elle est configurée),
+    /// « console » (postes sans accès à Internet), ou un dossier interne (\\serveur\partage\SpokaPilote, https://serveur/maj/)
+    /// contenant les installeurs et un fichier SHA256SUMS. Réglage administrateur : il désigne ce que les tâches SYSTEM
+    /// installent.
+    /// </summary>
+    public string? UpdateSource { get; set; }
+    /// <summary>
+    /// null ou « strict » (défaut) : l'empreinte de l'installeur vient de GitHub directement, du dossier interne, ou
+    /// l'installeur est signé par l'éditeur de la version en cours. « console » : quand GitHub n'est pas joignable,
+    /// l'empreinte relayée par la console est acceptée (une console compromise pourrait alors faire exécuter n'importe quel
+    /// programme en SYSTEM sur les postes).
+    /// </summary>
+    public string? UpdateSourceTrust { get; set; }
+    /// <summary>Intervalle des vérifications automatiques (bandeau de l'interface), en heures (1 à 720), étalé au hasard.</summary>
+    public int UpdateCheckIntervalHours { get; set; } = Online.UpdateSourceConfig.DefaultIntervalHours;
+    // ---- fin des mises à jour
+
     /// <summary>
     /// Dépôts réellement indexés : en mode portable, le dépôt de la clé (&lt;dossier de l'exe&gt;\Depot, s'il existe) en
     /// premier, puis les dépôts configurés (un chemin relatif l'est par rapport au dossier de la copie portable).
