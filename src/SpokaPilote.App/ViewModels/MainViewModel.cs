@@ -331,17 +331,32 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand DownloadPortableUpdateCommand { get; }
     public RelayCommand OpenReleasePageCommand { get; }
 
-    /// <summary>Recherche une nouvelle version ; renvoie false si la vérification a échoué (hors ligne...).</summary>
-    public async Task<bool> CheckForUpdateAsync()
+    /// <summary>Message de la dernière vérification (source configurée, limitation GitHub, version non installable...).</summary>
+    public string LastUpdateCheckMessage { get; private set; } = "";
+    /// <summary>Version plus récente annoncée, mais pas installable (aucune empreinte de confiance).</summary>
+    public bool UpdateBlocked { get; private set; }
+
+    /// <summary>
+    /// Recherche une nouvelle version depuis la source configurée (UpdateSource) ; renvoie false si la vérification a
+    /// échoué (hors ligne, limite GitHub...). <paramref name="automatic"/> (démarrage) : au plus une vérification par
+    /// UpdateCheckIntervalHours, étalée au hasard, sinon le dernier résultat connu. Une version annoncée mais sans
+    /// empreinte de confiance n'affiche pas le bandeau (rien ne serait installé) : son message reste disponible.
+    /// </summary>
+    public async Task<bool> CheckForUpdateAsync(bool automatic = false)
     {
         try
         {
-            AvailableUpdate = await Core.Online.UpdateChecker.CheckAsync(Core.Online.UpdateChecker.CurrentVersion);
-            return true;
+            var result = await Core.Online.UpdateChecker.CheckForUpdatesAsync(Core.Online.UpdateChecker.CurrentVersion, automatic);
+            LastUpdateCheckMessage = result.Message;
+            UpdateBlocked = result.Blocked;
+            AvailableUpdate = result.Update is { TrustProblem: null } update ? update : null;
+            if (result.Blocked) Log.Warn(result.Message);
+            return result.Status is Core.Online.UpdateCheckStatus.UpToDate or Core.Online.UpdateCheckStatus.Available;
         }
         catch (Exception ex)
         {
             Log.Debug($"Vérification de mise à jour impossible : {ex.Message}");
+            LastUpdateCheckMessage = ex.Message;
             return false;
         }
     }

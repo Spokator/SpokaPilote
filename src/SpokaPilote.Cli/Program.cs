@@ -610,17 +610,30 @@ internal static partial class Program
         return ExitOk;
     }
 
+    /// <summary>
+    /// « spokapilote self-update [--check] [--yes] » : source configurée (UpdateSource : GitHub, console, dossier interne).
+    /// --check : vérifie seulement (code 0 à jour, 10 version disponible, 1 vérification impossible ou version non installable).
+    /// </summary>
     private static async Task<int> SelfUpdateAsync(Args a, CancellationToken ct)
     {
         var current = UpdateChecker.CurrentVersion;
         WriteLine($"Version {(AppPaths.IsPortable ? "portable" : "installée")} : {current.ToString(3)}", ConsoleColor.White);
-        var update = await UpdateChecker.CheckAsync(current, ct);
-        if (update is null)
+        WriteLine($"Source des mises à jour : {UpdateChecker.DescribeSource(Settings.Load())}", ConsoleColor.Gray);
+        var result = await UpdateChecker.CheckForUpdatesAsync(current, automatic: false, ct);
+        if (result.Update is not { } update)
         {
-            WriteLine("SpokaPilote est à jour.", ConsoleColor.Green);
-            return ExitOk;
+            var ok = result.Status == UpdateCheckStatus.UpToDate;
+            WriteLine(result.Message, ok ? ConsoleColor.Green : ConsoleColor.Yellow);
+            return ok ? ExitOk : ExitError;
         }
         WriteLine($"Nouvelle version disponible : {update.Version.ToString(3)} ({update.ReleaseUrl})", ConsoleColor.Cyan);
+        WriteLine($"  Authentification de l'installeur : {DescribeDigest(update)}", update.TrustProblem is null ? ConsoleColor.Gray : ConsoleColor.Red);
+        if (update.TrustProblem is { } trust)
+        {
+            WriteLine(trust, ConsoleColor.Red);
+            return ExitError;
+        }
+        if (a.Flag("check")) return SelfUpdateAvailable;
         if (AppPaths.IsPortable) return await PortableUpdateAsync(a, update, ct);
         if (!a.Flag("yes") && !Confirm("Installer la mise à jour ?")) return ExitOk;
         string file;
@@ -634,9 +647,22 @@ internal static partial class Program
             WriteLine(ex.Message, ConsoleColor.Red);
             return ExitError;
         }
-        WriteLine("Installeur téléchargé et vérifié (taille + SHA-256 publiés par GitHub, signature si présente). Installation silencieuse lancée.", ConsoleColor.Green);
+        WriteLine($"Installeur téléchargé et vérifié ({DescribeDigest(update)}, signature si présente). Installation silencieuse lancée.", ConsoleColor.Green);
         return ExitOk;
     }
+
+    /// <summary>« self-update --check » : une version plus récente est disponible (et installable).</summary>
+    internal const int SelfUpdateAvailable = 10;
+
+    /// <summary>Ce qui authentifie l'installeur, en clair (self-update, tâche distante).</summary>
+    internal static string DescribeDigest(UpdateInfo update) => update.DigestSource switch
+    {
+        _ when update.TrustProblem is not null => "aucune empreinte de confiance",
+        UpdateDigestSource.Share => $"SHA-256 du {Sha256Sums.FileName} du dossier interne",
+        UpdateDigestSource.Console => "SHA-256 relayé par la console (UpdateSourceTrust = console)",
+        UpdateDigestSource.Signature => "signature de l'éditeur de la version en cours, produit et version vérifiés (GitHub injoignable)",
+        _ => "SHA-256 publié par GitHub, lu directement",
+    };
 
     /// <summary>
     /// Mode portable : aucun installeur n'est lancé. Avec accord (ou --yes), l'archive portable est téléchargée sur la
@@ -691,9 +717,19 @@ internal static partial class Program
                 if (prop.Name == nameof(Settings.UseConsoleCache) && !Core.Online.ConsoleCache.IsValidMode(value))
                     throw new ArgumentException("UseConsoleCache : auto (défaut), on ou off.");
                 if (prop.Name == nameof(Settings.UseConsoleCache)) value = value.Trim().ToLowerInvariant();
-                object converted = prop.PropertyType == typeof(bool) ? bool.Parse(value)
+                // ---- mises à jour (4.2) : valeur validée et normalisée (la valeur par défaut n'est pas écrite)
+                string? error = null;
+                if (prop.Name == nameof(Settings.UpdateSource)) value = UpdateSourceConfig.NormalizeSource(value, out error) ?? "";
+                if (prop.Name == nameof(Settings.UpdateSourceTrust)) value = UpdateSourceConfig.NormalizeTrust(value, out error) ?? "";
+                if (error is not null) throw new ArgumentException(error);
+                if (prop.Name == nameof(Settings.UpdateCheckIntervalHours) &&
+                    (!int.TryParse(value, out var hours) || hours is < UpdateSourceConfig.MinIntervalHours or > UpdateSourceConfig.MaxIntervalHours))
+                    throw new ArgumentException($"UpdateCheckIntervalHours : {UpdateSourceConfig.MinIntervalHours} à {UpdateSourceConfig.MaxIntervalHours} heures.");
+                // ---- fin des mises à jour
+                object? converted = prop.PropertyType == typeof(bool) ? bool.Parse(value)
                     : prop.PropertyType == typeof(int) ? int.Parse(value)
-                    : prop.PropertyType == typeof(string) ? value
+                    : prop.PropertyType == typeof(string)
+                        ? (value.Length == 0 && prop.Name is nameof(Settings.UpdateSource) or nameof(Settings.UpdateSourceTrust) ? null : value)
                     : throw new ArgumentException($"La clé {key} ne se règle pas avec « set ».");
                 prop.SetValue(settings, converted);
                 settings.Save();
@@ -707,6 +743,7 @@ internal static partial class Program
                 ? $"Dépôt de la clé (utilisé automatiquement) : {depot}"
                 : $"Dépôt de la clé : absent (créez {Path.Combine(AppPaths.PortableHome!, AppPaths.PortableRepositoryFolderName)} pour l'utiliser)", ConsoleColor.Gray);
         WriteLine($"Fichier : {AppPaths.SettingsFile}", ConsoleColor.Gray);
+        WriteLine($"Source des mises à jour : {UpdateChecker.DescribeSource(settings)}", ConsoleColor.Gray);
         // Jeton jamais affiché (journal de déploiement, capture d'écran, historique de la console).
         Console.WriteLine(settings.ToDisplayJson().ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         return ExitOk;
@@ -1071,7 +1108,9 @@ internal static partial class Program
               spokapilote fleet-report <\\srv\rapports> [--out parc.html]   consolide les rapports de tous les postes
               spokapilote server status                    teste la connexion à la console centrale (ServerUrl, ServerToken)
               spokapilote server upload <rapport.json|dossier>   envoie des rapports existants à la console centrale
-              spokapilote self-update [--yes]              met SpokaPilote à jour (Release GitHub vérifiée)
+              spokapilote self-update [--check] [--yes]    met SpokaPilote à jour depuis la source configurée (UpdateSource :
+                                   GitHub, console ou dossier interne ; installeur vérifié) ; --check : vérifie
+                                   seulement (code 10 = version disponible)
 
             IMPRIMANTES
               spokapilote printers discover [--range 192.168.1.0/24] [--drivers] [--json imprimantes.json]

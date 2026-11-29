@@ -101,6 +101,9 @@ public static class ConfigQuarantine
         ("repositoryPaths", nameof(Settings.RepositoryPaths)),
         ("policySource", nameof(Settings.PolicySource)),
         ("printerCatalogUrl", nameof(Settings.PrinterCatalogUrl)),
+        // Mises à jour (4.2) : source des installeurs lancés en SYSTEM, et confiance dans l'empreinte de la console.
+        ("updateSource", nameof(Settings.UpdateSource)),
+        ("updateSourceTrust", nameof(Settings.UpdateSourceTrust)),
     ];
 
     private static readonly JsonSerializerOptions MarkerJson = new()

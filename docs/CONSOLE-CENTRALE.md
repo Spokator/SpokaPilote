@@ -31,6 +31,9 @@ installations, et l'équipe IT suit le parc en temps réel depuis un navigateur.
   de 1 Go, paquets Dell, HP, Lenovo, Microsoft Update Catalog) et les catalogues ; un seul téléchargement Internet pour
   tout le parc, plus de limitation du Microsoft Update Catalog pour des milliers de postes derrière une même adresse
   IP. La console n'est qu'un transport : chaque poste revérifie tout comme pour un téléchargement direct (§ 12).
+- **Relais des mises à jour** (4.2) : la console demande à GitHub la dernière version de SpokaPilote et de SpokaPrint
+  pour tout le parc (au lieu d'une requête par poste, limitée à 60 par heure et par adresse IP) et sert les
+  installeurs depuis son cache ; le poste confirme toujours l'empreinte sans elle (§ 13).
 
 Le serveur est un unique conteneur Linux (ASP.NET Core, .NET 10) avec une base SQLite dans un volume. Aucune base de
 données externe, aucun service tiers.
@@ -100,7 +103,10 @@ La console répond sur `http://<serveur>:8080`. L'image :
 | `SPOKAPILOTE_CACHE_DIR` | `/data/cache` | (4.0) Dossier du cache (par ex. un second volume) |
 | `SPOKAPILOTE_ROLLOUT_MAX_RULES` | `2000` | (4.0) Règles de diffusion par anneaux au plus dans la politique d'un poste 3.x (ou 4.0 sans décisions) ; au-delà, forme compacte (voir [POLITIQUE.md](POLITIQUE.md#ce-que-reçoit-le-poste)) ; 50 à 20 000 |
 | `SPOKAPILOTE_ROLLOUT_MAX_KB` | `1024` | (4.0) Taille maximale de cette politique, en Ko (64 à 1 900 : les postes refusent une politique de plus de 2 Mo) |
-| `HTTPS_PROXY`, `NO_PROXY` | — | (4.0) Proxy sortant de la console vers les sources officielles (Compose : `SPOKAPILOTE_HTTPS_PROXY`, `SPOKAPILOTE_NO_PROXY`) |
+| `SPOKAPILOTE_UPDATE_RELAY` | `true` | (4.2) Relais des mises à jour de SpokaPilote et SpokaPrint aux postes (§ 13) ; `false` : `404`, les postes vont directement sur GitHub |
+| `SPOKAPILOTE_UPDATE_REFRESH_MINUTES` | `60` | (4.2) Intervalle entre deux interrogations de GitHub par produit (15 à 1440) |
+| `SPOKAPILOTE_GITHUB_TOKEN` | — | (4.2) Jeton GitHub facultatif (*fine-grained*, aucun droit : lecture des dépôts publics) : 5 000 requêtes par heure au lieu de 60 pour l'adresse IP de la console. Envoyé seulement à `api.github.com` |
+| `HTTPS_PROXY`, `NO_PROXY` | — | (4.0) Proxy sortant de la console vers les sources officielles et GitHub (Compose : `SPOKAPILOTE_HTTPS_PROXY`, `SPOKAPILOTE_NO_PROXY`) |
 | `SPOKAPILOTE_PORT` | `8080` | (Compose) port publié sur l'hôte ; `127.0.0.1:8080` derrière un reverse proxy |
 | `SPOKAPILOTE_BEHIND_PROXY` | `false` | (Compose) `true` derrière un reverse proxy : adresse réelle des postes (§ 4) |
 | `SPOKAPILOTE_DOMAIN` | — | (Compose, profil `https`) nom DNS public de la console pour le certificat automatique (§ 4) |
@@ -764,7 +770,8 @@ requêtes POST, PUT et DELETE exigent l'en-tête `X-SpokaPilote-CSRF` (§ 2.1).
 | `POST /api/admin/backup?wait=` | admin | (4.0) Sauvegarde à chaud (`202` en arrière-plan, `wait=true` : attend et renvoie le résultat ; `409` si une sauvegarde est en cours) |
 | `POST /api/admin/vacuum` | admin | (4.0) Compactage de la base (bloque les écritures pendant sa durée : période creuse) |
 | `GET /api/cache/status` | poste ou lecture | (4.0) État du cache : actif, taille, nombre de fichiers, taux de réussite, octets évités (aucune adresse de fichier) |
-| `GET /api/cache/file?url=&sha256=&sha1=&md5=&size=` | poste | (4.0) Fichier officiel par son adresse HTTPS (§ 12) ; `Range` accepté une fois le fichier en cache ; en-tête `X-SpokaPilote-Cache` : `hit`, `miss`, `wait`, `bypass` (`503` : téléchargez directement), `refused` (`403`), `disabled` (`404`) |
+| `GET /api/cache/file?url=&sha256=&sha1=&md5=&size=` | poste | (4.0) Fichier officiel par son adresse HTTPS (§ 12) ; `Range` accepté une fois le fichier en cache ; en-tête `X-SpokaPilote-Cache` : `hit`, `miss`, `wait`, `bypass` (`503` : téléchargez directement), `refused` (`403`), `disabled` (`404`). (4.2) Aussi les installeurs des Releases GitHub de SpokaPilote et SpokaPrint, `sha256` obligatoire (§ 13) |
+| `GET /api/updates/{produit}` | poste ou lecture | (4.2) Dernière Release de `spokapilote` ou `spokaprint` relayée par la console : `{ product, repository, release: { tag, name, htmlUrl, publishedAt, body, assets: [{ name, url, size, sha256 }] }, fetchedAt, checkedAt, stale, rateLimitedUntil, error, authenticated }` ; `503` + `Retry-After` tant qu'elle n'a pas été obtenue de GitHub ; `404` : produit inconnu, aucune Release, ou relais désactivé (§ 13) |
 | `GET /api/cache/catalog?url=` | poste | (4.0) Catalogue ou métadonnée officielle (Dell, HP, Lenovo, NVIDIA) ; `404` + `X-SpokaPilote-Origin-Status: 404` si absent de la source ; `X-SpokaPilote-Fetched-At` : date d'obtention |
 | `GET /api/cache/catalog/mscatalog-search?q=` / `mscatalog-download?updateId=` | poste | (4.0) Recherche et liens de téléchargement du Microsoft Update Catalog ; `429` + `Retry-After` pendant une pause « Too many search requests » |
 | `GET`, `PUT /api/settings/cache` | admin | (4.0) Réglages, statistiques, fichiers les plus demandés, dernier préchargement : `{ "enabled", "catalogs", "maxSizeGb", "catalogTtlHours", "fileMaxAgeDays", "minFreeGb" }` (`null` = inchangé) |
@@ -1205,3 +1212,72 @@ même temps le même fichier de 500 Mo** ; console, postes et source dans le mê
 - La mémoire ne dépend pas de la taille du fichier (tampons de 1 Mo par poste, aucun fichier en mémoire).
 - Sur un vrai réseau, le débit est celui du lien de la console : un lien de 10 Gbit/s sert ces 200 postes en ~80 s,
   au lieu de 97,7 Go téléchargés depuis Internet.
+
+## 13. Relais des mises à jour
+
+Jusqu'à la 4.1, chaque poste demande la dernière version à l'API GitHub, limitée à **60 requêtes par heure et par
+adresse IP publique** sans authentification — une réponse `304` à une requête conditionnelle compte aussi (mesuré) —,
+puis télécharge ~50 Mo depuis GitHub. Des milliers de postes derrière un même accès Internet échouent (`403`). Avec la
+console 4.2 et des postes 4.2, **la console demande pour tout le parc, les postes se servent chez elle**. Côté postes
+(sources, dossier interne, réglages) : [DEPLOIEMENT-ENTREPRISE.md, § 16](DEPLOIEMENT-ENTREPRISE.md#16-mises-à-jour-sur-un-grand-parc).
+
+### Fonctionnement
+
+- **`GET /api/updates/{produit}`** (`spokapilote` ou `spokaprint`, jeton d'enrôlement ou compte de la console) : la
+  console interroge `https://api.github.com/repos/Spokator/<produit>/releases/latest` — ces deux dépôts seulement,
+  jamais un dépôt fourni par la requête — au plus une fois par `SPOKAPILOTE_UPDATE_REFRESH_MINUTES` (60) et par
+  produit, avec `If-None-Match` (une Release inchangée n'est pas retransférée). Toutes les demandes simultanées
+  attendent la même requête vers GitHub ; ensuite, la réponse est servie depuis la mémoire.
+- Seuls les fichiers `https://github.com/<ce dépôt>/releases/download/<ce tag>/<nom>` sont relayés, avec leur taille et
+  l'empreinte SHA-256 **publiée par GitHub** (champ `digest`). Brouillons et préversions : jamais.
+- **Limitation de GitHub** (`403`/`429`, `X-RateLimit-Remaining: 0`) : plus aucune requête jusqu'à l'heure de reprise
+  annoncée (`X-RateLimit-Reset`, `Retry-After`), une seule ligne dans le journal, la dernière Release connue reste
+  servie (`rateLimitedUntil`, `error`). Erreur réseau : nouvel essai 5 minutes plus tard. Sans confirmation de GitHub
+  depuis plus de deux intervalles, la réponse porte `"stale": true` (`server status` l'affiche sur les postes).
+- Avec `SPOKAPILOTE_GITHUB_TOKEN`, la limite de la console passe à 5 000 requêtes par heure ; il n'en faut que 2 par
+  heure (deux produits). Le jeton ne part que vers `api.github.com` (chaque redirection est revérifiée) et n'apparaît
+  dans aucune réponse.
+- Rien n'est demandé à GitHub tant qu'aucun poste n'a interrogé le relais ; ensuite, la console rafraîchit les produits
+  demandés en arrière-plan (toutes les 5 minutes, elle rafraîchit ce qui a dépassé l'intervalle). L'état est gardé dans
+  `/data/updates/<produit>.json` (redémarrage sans requête vers GitHub ; rien à sauvegarder).
+- **Installeurs** : le poste les demande au cache de fichiers (`GET /api/cache/file`, § 12) avec l'empreinte qu'il a
+  lui-même obtenue. Le cache accepte, en plus des domaines officiels des pilotes, les fichiers de Release
+  `https://github.com/Spokator/SpokaPilote|SpokaPrint/releases/download/<tag>/<nom>` (rien d'autre sur github.com),
+  **empreinte SHA-256 obligatoire**, redirections suivies une par une et limitées à la même Release ou aux serveurs de
+  fichiers de GitHub (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`) — les mêmes règles que le
+  poste (fichier partagé `OfficialHosts.cs`). Les postes d'un site téléchargent ainsi l'installeur une fois sur
+  Internet ; les demandes simultanées rejoignent le même téléchargement (§ 12).
+
+### Modèle de sécurité : la console annonce, le poste vérifie
+
+La console relaie l'empreinte publiée par GitHub ; une console compromise (ou un serveur qui se fait passer pour elle)
+pourrait donc forger **à la fois** l'installeur et son empreinte. Le poste ne la croit jamais seule :
+
+1. Il **confirme l'empreinte directement auprès de GitHub** (page de la Release sur github.com, hors limite de l'API,
+   puis l'API) : une empreinte différente est ignorée et signalée (« Empreinte relayée par la console DIFFÉRENTE… ») ;
+   une version ou un fichier inconnus de GitHub sont refusés (« … introuvable sur GitHub »).
+2. GitHub injoignable : l'installeur doit être **signé par l'éditeur de la version installée** et déclarer ce produit
+   et la version annoncée, plus récente (aucun rejeu d'un ancien installeur signé, aucun installeur d'un autre
+   produit). Les Releases n'étant pas encore signées, cette voie s'ouvrira avec la signature (docs/SIGNATURE.md).
+3. Sinon, **rien n'est téléchargé**, sauf si l'administrateur a choisi `UpdateSourceTrust = console` sur les postes
+   (réglage des postes : une console ne peut pas l'activer elle-même). Ou un dossier interne de confiance.
+
+Ce qu'une console compromise peut encore faire : **cacher** une nouvelle version (le poste croit être à jour) ou
+annoncer une version qui sera refusée — jamais faire installer un programme que GitHub (ou l'éditeur, par sa
+signature) n'a pas publié. C'est moins que ce qu'elle peut déjà faire (actions à distance, politique de pilotes). Un
+dossier interne (`UpdateSource = \\serveur\partage\...`) ne dépend pas du tout de la console.
+
+### Réglages et supervision
+
+`SPOKAPILOTE_UPDATE_RELAY`, `SPOKAPILOTE_UPDATE_REFRESH_MINUTES`, `SPOKAPILOTE_GITHUB_TOKEN` (§ 1, fichier Compose).
+La console doit joindre `api.github.com` et `github.com` (et les serveurs de fichiers de GitHub pour le cache), en
+direct ou par `HTTPS_PROXY`. Sur un poste :
+
+```powershell
+spokapilote server status
+#   · Source des mises à jour : Releases GitHub (par la console, relais et cache, quand elle est configurée)
+#   ✓ Relais des mises à jour : dernière version v4.2.0 (vérifiée sur GitHub le 02/12 09:14)
+```
+
+Compatibilité : un poste 4.1 ou antérieur ignore le relais (il interroge GitHub comme avant) ; un poste 4.2 avec une
+console 4.1 reçoit `404` et interroge GitHub directement, sans message d'erreur.

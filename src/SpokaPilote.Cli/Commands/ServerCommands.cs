@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SpokaPilote.Core.Engine;
 using SpokaPilote.Core.Infrastructure;
 using SpokaPilote.Core.Install;
@@ -99,7 +100,37 @@ internal static partial class Program
             }
         }
         await CacheStatusAsync(settings, ct);
+        await UpdateRelayStatusAsync(settings, client, ct);
         return ExitOk;
+    }
+
+    /// <summary>Lignes « Mises à jour » de « server status » : source configurée et relais de la console (consoles 4.2).</summary>
+    private static async Task UpdateRelayStatusAsync(Settings settings, ServerClient client, CancellationToken ct)
+    {
+        WriteLine($"  · Source des mises à jour : {UpdateChecker.DescribeSource(settings)}", ConsoleColor.Gray);
+        try
+        {
+            var answer = await client.GetUpdateReleaseAsync(AppIdentity.Current.ProductName.ToLowerInvariant(), ct);
+            if (answer.Status != RelayStatus.Ok || answer.Json is null)
+            {
+                WriteLine($"  · Relais des mises à jour : indisponible ({answer.Message}) — vérification directe auprès de GitHub", ConsoleColor.Gray);
+                return;
+            }
+            using var doc = JsonDocument.Parse(answer.Json);
+            var root = doc.RootElement;
+            var tag = root.TryGetProperty("release", out var r) && r.ValueKind == JsonValueKind.Object && r.TryGetProperty("tag", out var t) ? t.GetString() : null;
+            var checkedAt = root.TryGetProperty("checkedAt", out var c) && c.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(c.GetString(),
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : (DateTimeOffset?)null;
+            var stale = root.TryGetProperty("stale", out var s) && s.ValueKind == JsonValueKind.True;
+            WriteLine($"  {(stale ? "⚠" : "✓")} Relais des mises à jour : dernière version {tag ?? "inconnue"}" +
+                      (checkedAt is { } when ? $" (vérifiée sur GitHub le {when.ToLocalTime():dd/MM HH:mm})" : "") +
+                      (stale ? " — GitHub injoignable depuis la console, information ancienne" : ""),
+                stale ? ConsoleColor.Yellow : ConsoleColor.Green);
+        }
+        catch (Exception ex) when (ex is ServerException or JsonException)
+        {
+            WriteLine($"  ⚠ Relais des mises à jour : {ex.Message}", ConsoleColor.Yellow);
+        }
     }
 
     /// <summary>Ligne « Cache de pilotes » de « server status » (consoles 4.0 et ultérieures).</summary>

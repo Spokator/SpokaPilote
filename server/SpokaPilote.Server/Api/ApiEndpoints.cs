@@ -26,8 +26,10 @@ public static class ApiEndpoints
     /// </summary>
     /// « rollout » (4.0) : diffusion par anneaux (politique effective par poste, section « rollout » sur demande) ;
     /// « rollout-decisions » (4.0) : décisions de diffusion proposition par proposition (POST /api/rollout/decide) ;
-    /// « driver-cache » (4.0) : cache de pilotes et de catalogues sur le réseau local.
-    public static readonly string[] Capabilities = ["gzip-reports", "retry-after", "machines-paging", "metrics", "backup", "rollout", "rollout-decisions", Cache.DriverCacheEndpoints.Capability];
+    /// « driver-cache » (4.0) : cache de pilotes et de catalogues sur le réseau local ;
+    /// « update-relay » (4.2) : relais des Releases de SpokaPilote / SpokaPrint (GET /api/updates/{produit}).
+    public static readonly string[] Capabilities = ["gzip-reports", "retry-after", "machines-paging", "metrics", "backup", "rollout", "rollout-decisions",
+        Cache.DriverCacheEndpoints.Capability, Updates.UpdateRelay.Capability];
 
     public static void MapSpokaPiloteApi(this WebApplication app)
     {

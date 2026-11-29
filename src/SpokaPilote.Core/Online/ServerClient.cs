@@ -201,6 +201,28 @@ public sealed class ServerClient
     /// <summary>Profil d'imprimantes publié sur la console (JSON brut), ou null si aucun n'est défini.</summary>
     public Task<string?> GetPrinterProfileJsonAsync(CancellationToken ct = default) => GetDocumentAsync("api/printer-profile", "Profil d'imprimantes", ct);
 
+    // ---- Relais des mises à jour (consoles 4.2) : voir UpdateService
+    /// <summary>
+    /// Dernière Release de <paramref name="product"/> (« spokapilote », « spokaprint ») relayée par la console. Simple
+    /// annonce : le poste n'en croit jamais seule l'empreinte (<see cref="UpdateService"/>). Unavailable : console
+    /// antérieure à 4.2, relais désactivé, ou Release pas encore obtenue de GitHub.
+    /// </summary>
+    public async Task<RelayAnswer> GetUpdateReleaseAsync(string product, CancellationToken ct = default)
+    {
+        using var response = await SendAsync(HttpMethod.Get, $"api/updates/{Uri.EscapeDataString(product)}", null, RequestTimeout, ct).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.ServiceUnavailable)
+        {
+            string? detail = null;
+            try { detail = ReadString(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false), "error"); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException) { /* corps illisible */ }
+            return new RelayAnswer(RelayStatus.Unavailable, Message: detail ?? $"réponse {(int)response.StatusCode}");
+        }
+        await EnsureSuccessAsync(response, "Relais des mises à jour", ct).ConfigureAwait(false);
+        if (response.Content.Headers.ContentLength > 1024 * 1024) throw new ServerException("Relais des mises à jour : réponse trop volumineuse.");
+        return new RelayAnswer(RelayStatus.Ok, await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+    }
+    // ---- fin du relais des mises à jour
+
     // ------------------------------------------------------------------ tâches à distance (agent)
 
     public const string MachineIdHeader = "X-SpokaPilote-Machine-Id";
