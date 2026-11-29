@@ -1,6 +1,6 @@
 # Boîte à outils du technicien
 
-Quatre outils pour diagnostiquer et remettre en ordre un poste, sans rien installer :
+Cinq outils pour diagnostiquer et remettre en ordre un poste, sans rien installer :
 
 | Outil | Commande | À quoi ça sert |
 |---|---|---|
@@ -8,8 +8,9 @@ Quatre outils pour diagnostiquer et remettre en ordre un poste, sans rien instal
 | **Réparation guidée** | `spokapilote device ...` | Comprendre pourquoi un périphérique est en erreur et appliquer la bonne action |
 | **Nettoyage du magasin** | `spokapilote driverstore ...` | Retirer les anciennes versions de pilotes devenues inutiles |
 | **État du BIOS** | `spokapilote health` | Savoir si le BIOS est en retard sur le catalogue Dell / HP / Lenovo, sans jamais le flasher |
+| **Diagnostic à transmettre** | `spokapilote diagnostic` | Une archive .zip (anonymisable) de ce qui s'est passé sur le poste, à envoyer au support |
 
-Toutes les commandes de lecture (`health`, `device list`, `device info`, `driverstore list`, `driverstore clean --dry-run`)
+Toutes les commandes de lecture (`health`, `device list`, `device info`, `driverstore list`, `driverstore clean --dry-run`, `diagnostic`)
 fonctionnent **sans droits administrateur** et ne modifient rien. Les actions réelles demandent une console
 administrateur et une confirmation.
 
@@ -467,6 +468,112 @@ rapide ; reprise complète si les droits ont été modifiés) :
 
 ---
 
+## 7. Diagnostic à transmettre
+
+Quand quelque chose ne va pas sur un poste (installation refusée, périphérique toujours en erreur, poste qui ne remonte
+pas à la console...), un seul fichier rassemble ce qu'il faut pour comprendre, à envoyer au support ou au chef de
+projet. **Lecture seule** : rien n'est installé ni modifié (le dossier de données n'est même pas « réparé » avant d'être
+relevé : on voit son état réel).
+
+```
+spokapilote diagnostic [--out <fichier.zip>] [--anonymize] [--days 7] [--include-scan]
+```
+
+Interface : **Outils › Pour ce poste › Exporter un diagnostic** (case « Anonymiser » **cochée par défaut**), puis
+« Ouvrir le dossier ». Si une analyse a été faite dans la session, son rapport est joint.
+
+| Option | Effet |
+|---|---|
+| `--anonymize` | Remplace les valeurs identifiantes par des pseudonymes (voir ci-dessous). À utiliser avant tout envoi hors du service. |
+| `--days <n>` | Journaux des *n* derniers jours (7 par défaut, de 1 à 90). |
+| `--include-scan` | Lance aussi une analyse (rien n'est installé) et joint son rapport. Plus long, interroge les sources. |
+| `--out <fichier>` | Emplacement de l'archive. Par défaut : `<clé>\Diagnostics\` sur une copie portable (l'archive part avec la clé), sinon le Bureau. Nom : `SpokaPilote-diagnostic-<POSTE>-<date>.zip` ; anonymisé, `SpokaPilote-diagnostic-anonyme-<date>.zip` (le nom du fichier ne trahit pas celui du poste). |
+
+### Contenu de l'archive
+
+| Fichier | Contenu |
+|---|---|
+| `README.txt` | Ce que contient l'archive, ce qui est anonymisé (et combien de valeurs), ce qui n'a pas pu être collecté et pourquoi |
+| `contenu.txt` | Chaque fichier, sa taille, son origine (chemin lu ou commande), « début tronqué » le cas échéant |
+| `systeme.txt` | Windows (édition, version, build et révision), fabricant, modèle, SKU, carte mère, BIOS, architecture, Secure Boot, version de SpokaPilote, élévation, mode portable, emplacements des données, espace disque |
+| `configuration/settings.json` | Configuration telle qu'elle est sur le disque, **jeton remplacé** par `[SECRET-RETIRÉ]` (ni sa valeur ni sa longueur) ; `ServerUrl` gardé (sauf anonymisation) |
+| `configuration/politique.txt` | Politique de pilotes en cache : origine, date, nom, règles par action, anneau de diffusion ; date de la liste de référence |
+| `configuration/diffusion.txt` | Décisions de diffusion par anneaux en cache : nombre par état, retenues et suspensions (100 au plus) |
+| `configuration/quarantaine.txt` | Marqueur `quarantine.json` et **noms, tailles, dates** des fichiers du dossier `Quarantaine` — jamais leur contenu |
+| `configuration/taches-planifiees.txt` | Tâches `\SpokaPilote\Maintenance` et `\SpokaPilote\Agent` : état, déclencheur, commande, dernier résultat |
+| `configuration/console.txt` | Test de la console centrale : joignable, version, jeton accepté, temps de réponse |
+| `historique/interventions.json` | Historique des interventions (100 dernières) : pilotes, paquets ajoutés ou retirés, sauvegardes, annulations |
+| `rapports/dernier-rapport.json` | Dernier rapport d'analyse enregistré (poste et utilisateur) |
+| `rapports/analyse-du-diagnostic.json` | Analyse de `--include-scan`, ou celle de la session de l'interface |
+| `journaux/poste/`, `journaux/utilisateur/` | Journaux de SpokaPilote des *n* derniers jours : exécutions élevées et tâches SYSTEM (`%ProgramData%`, ou dossier du poste sur la clé), et exécutions non élevées (`%LocalAppData%`) |
+| `windows/pnputil-pilotes.txt` | `pnputil /enum-drivers` : magasin de pilotes |
+| `windows/pnputil-peripheriques-en-erreur.txt` | `pnputil /enum-devices /problem /deviceids` |
+| `windows/setupapi.dev.log` | Fin (1 Mo) du journal d'installation des pilotes de Windows (`C:\Windows\INF\setupapi.dev.log`) |
+| `windows/strategies-pilotes.txt` | Registre, lecture seule : stratégies Windows Update / WSUS (dont `ExcludeWUDriversInQualityUpdate`, `WUServer`), recherche de pilotes, restrictions d'installation de périphériques (GPO), Intune (`PolicyManager`), intégrité du code (HVCI) |
+
+**Taille** : 20 Mo au plus. Un fichier de plus de 4 Mo, et les journaux au-delà de 8 Mo au total, sont **tronqués par le
+début** (les lignes les plus récentes sont gardées, une ligne `[… début tronqué : N octets plus anciens retirés …]`
+l'indique) ; un fichier qui ne tient plus est omis et signalé.
+
+**Sans droits administrateur**, le diagnostic se fait quand même : l'état des tâches planifiées (compte SYSTEM), le
+contenu du dossier Quarantaine et le test du jeton de la console (lisible des seuls administrateurs) peuvent manquer —
+le README le dit. En administrateur, tout est relevé. Une source absente ou illisible n'empêche jamais l'export.
+
+### Secrets : jamais inclus
+
+Que l'archive soit anonymisée ou non :
+
+- le **jeton d'enrôlement** (`server-token.dat`, `ServerToken`) n'est jamais inclus, ni sa longueur ; s'il apparaît
+  ailleurs (journal, rapport), il est remplacé par `[SECRET-RETIRÉ]` ;
+- les fichiers du dossier **Quarantaine** (anciens `settings.json` ou jetons, parfois en clair) ne sont jamais inclus :
+  seuls leurs noms. En administrateur, les jetons qu'ils contiennent sont en plus retirés de tout autre fichier ;
+- sont retirés de chaque fichier : en-têtes `Authorization: Bearer …`, propriétés JSON dont le nom finit par
+  `token`, `password`, `secret`, `apikey`, `credential`, `jeton`… ; `SPOKAPILOTE_ADMIN_TOKEN=` / `SPOKAPILOTE_AGENT_TOKEN=`
+  (et toute variable `…_TOKEN`, `…_PASSWORD`, `…_SECRET`) ; `config set ServerToken <jeton>` ; paramètres d'URL `token=`,
+  `key=`, `sig=`, `password=`, `code=` ; identifiants dans une URL (`https://utilisateur:mdp@…`) ; `password=…`.
+
+### Anonymisation (`--anonymize`, case cochée dans l'interface)
+
+Chaque valeur est remplacée par un **pseudonyme stable dans toute l'archive** : le poste s'appelle `POSTE-1` dans
+`systeme.txt`, dans les journaux et dans le rapport, ce qui permet de suivre un problème d'un fichier à l'autre. La
+table de correspondance n'est écrite nulle part (ni dans l'archive, ni sur le poste).
+
+| Remplacé | Pseudonyme | Comment c'est reconnu |
+|---|---|---|
+| Nom de l'ordinateur (NetBIOS, DNS) | `POSTE-1` | Valeur relevée sur le poste |
+| Comptes locaux, nom complet, utilisateur courant, dossiers de profil | `UTILISATEUR-1` | Comptes du poste (un même pseudonyme pour le compte, son nom complet et son dossier de profil, regroupés par SID) ; tout chemin `C:\Users\<nom>\…`, même d'un autre compte |
+| Domaine (Active Directory, suffixe DNS) | `DOMAINE-1` | Valeur relevée ; les machines de ce domaine (`srv01.corp.contoso.com`) deviennent `SERVEUR-n` |
+| Numéros de série (PC, carte mère, boîtier, disques) | `NUMERO-SERIE-1` | Valeurs relevées (WMI) |
+| MachineGuid, UUID SMBIOS | `GUID-POSTE-1` | Valeurs relevées (y compris le préfixe du dossier du poste sur la clé, `PC_3f2a9c1b`) |
+| Adresses MAC | `MAC-1` | Cartes du poste ; tout `aa:bb:cc:dd:ee:ff` / `AA-BB-…` ; adresses Bluetooth des identifiants `BTHENUM\…` |
+| Adresses IPv6 | `IPV6-1` | Toute adresse (sauf `::1`) |
+| Adresses IPv4 | `IP-1` | Voir ci-dessous |
+| Serveurs | `SERVEUR-1` | Console centrale, serveur WSUS, hôtes de la politique et du catalogue d'imprimantes, serveurs des dépôts ; serveur de tout chemin UNC (`\\serveur\partage`) ; hôte de toute URL qui n'est pas un domaine public d'éditeur ; noms en `.local`, `.lan`, `.corp`, `.intra`, `.internal`, `.home` |
+| Adresses e-mail | `COURRIEL-1` | Toute adresse |
+| SID de domaine ou de poste | `S-1-5-21-ANONYME-1-1001` | La partie qui identifie le domaine ou le poste ; le numéro de compte final (500, 1001…) est gardé |
+| Numéros de série USB | `SERIE-USB-1` | Dernière partie de `USB\VID_…&PID_…\<n° de série>` et de `USBSTOR\…\<n° de série>&0` (un identifiant généré par Windows, avec des `&`, est gardé) |
+
+**Adresses IPv4.** Les versions de pilotes ont souvent la même forme (`22.200.0.6`). Sont remplacées : les adresses
+du poste (cartes, passerelles, DNS, DHCP, WINS) et de la console ; toute adresse privée (10/8, 172.16/12,
+192.168/16, 169.254/16, 100.64/10) ; toute adresse citée comme une adresse (URL, `\\`, `:port`, `/masque`, après
+« IP », « adresse », « serveur », « hôte », « passerelle », « DNS », « proxy »…). Une valeur qui suit « version »,
+« v », `DriverVer` ou la date du pilote (`06/21/2006 10.0.1.5`), ou la valeur d'une propriété JSON `…version…`, est
+gardée. `0.0.0.0`, `127.x`, `255.x` et le multicast sont gardés. Une valeur remplacée une fois l'est **partout** dans
+l'archive (deux passes), même là où elle ne serait pas reconnue seule.
+
+**Gardé** (utile au diagnostic, non identifiant) : fabricant, modèle, SKU, version du BIOS, version et build de
+Windows, identifiants matériels (`PCI\VEN_8086&DEV_…`), noms, fournisseurs et versions des pilotes, dates, domaines
+publics des sources officielles (Microsoft, Dell, HP, Lenovo, NVIDIA, Intel, AMD, GitHub, autorités de
+certification), chemins système (`C:\Windows\…`), comptes génériques (Administrateur, Public, Default, SYSTEM).
+
+**Limites** : un nom de machine ou de personne cité librement dans un message (qui n'est ni un compte du poste, ni un
+serveur d'URL ou de chemin UNC, ni un nom de domaine interne), un nom d'hôte public hors URL, une adresse IPv4 publique
+citée sans contexte, les numéros de série d'autres périphériques (moniteurs, disques internes dans les identifiants
+d'instance) et un nom de compte de moins de 3 caractères hors d'un chemin de profil ne sont pas reconnus. Relisez
+l'archive en cas de doute : ce sont des fichiers texte.
+
+---
+
 ## Pour l'intégration (interface, scripts)
 
 API du cœur (`SpokaPilote.Core`), sans dépendance à l'interface :
@@ -477,3 +584,4 @@ API du cœur (`SpokaPilote.Core`), sans dépendance à l'interface :
 | Réparation | `DeviceRepair.Plan(device, allDevices)` → `RepairPlan` (`Diagnosis`, `Advice`, `Actions`, `IsCritical`, `CriticalReason`) ; `DeviceRepair.ExecuteAsync(plan, action, new RepairOptions { DryRun, ConfirmCritical })` → `RepairResult` |
 | BIOS et firmwares | `ScanResult.Firmware` → `FirmwareStatus` (`Bios` : `State`, `InstalledVersion`, `LatestVersion`, `Importance`, `Link`, `Summary` ; `Components` ; `Notes`) ; `FirmwareStatus.Describe(status, system)` (ligne « BIOS : ... ») ; `BiosVersionComparer.Compare(vendor, installed, catalogVersion, buildIds, title)` ; `BiosStatus.UpdateWarning` |
 | Magasin | `DriverStoreCleaner.AnalyzeThisPc()` → `DriverStoreAnalysis` (`Entries`, `Candidates`, `ReclaimableBytes`, `Summary`) ; `DriverStoreCleaner.CleanAsync(analysis.Candidates, new DriverStoreCleanOptions { DryRun, Backup })` |
+| Diagnostic | `DiagnosticProbes.ForThisPc(settings, version)` → `DiagnosticEnvironment` ; `DiagnosticExport.CreateAsync(env, new DiagnosticOptions { Anonymize, Days, ScanJson }, chemin)` → `DiagnosticResult` (`ArchivePath`, `Entries`, `Pseudonyms`, `SecretsRemoved`, `Notes`, `Summary`) ; `DiagnosticExport.DefaultFileName / DefaultFolder` ; `DiagnosticAnonymizer`, `SecretRedactor` (utilisables seuls) |

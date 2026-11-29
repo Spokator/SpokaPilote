@@ -96,6 +96,13 @@ Rien ici n'est nécessaire pour équiper un poste. La page est rangée par usage
 - **Maintenance planifiée** : tâche Windows (compte SYSTEM) qui entretient le poste seule ; quand, quoi, puis
   « Activer ». Voir [IMPRIMANTES-ET-PLANIFICATION.md](IMPRIMANTES-ET-PLANIFICATION.md).
 - **Journal technique** : le détail de la session, et le dossier des journaux pour le support.
+- **Exporter un diagnostic** : une archive .zip à envoyer au support quand quelque chose ne va pas (état du poste,
+  configuration, journaux, dernier rapport, pilotes installés, périphériques en erreur). Rien n'est modifié sur le
+  poste et le jeton de la console n'est jamais inclus. « Anonymiser » (cochée par défaut) remplace le nom du poste,
+  les comptes, les numéros de série, les adresses et les serveurs par des pseudonymes (POSTE-1, IP-2...). L'archive est
+  proposée sur le Bureau (sur une clé portable : dossier `Diagnostics` de la clé) ; « Ouvrir le dossier » la montre.
+  Sans droits administrateur, quelques informations manquent (le README de l'archive le dit). Détail :
+  [OUTILS-TECHNICIEN.md](OUTILS-TECHNICIEN.md#7-diagnostic-à-transmettre).
 
 **Pour le parc (avancé)**
 
@@ -131,5 +138,6 @@ planifiées (la configuration commune du poste ne s'enregistre qu'en administrat
 | Savoir pourquoi un pilote n'est pas proposé à l'installation | Pilotes › Bloqués : raison sous le nom du pilote |
 | Revenir en arrière | Historique › sélectionner l'intervention › Annuler cette intervention |
 | Réparer un périphérique | Accueil › « N périphérique(s) en erreur » › Réparer ce périphérique |
+| Envoyer au support ce qui s'est passé sur le poste | Outils › Pour ce poste › Exporter un diagnostic... (Anonymiser cochée) |
 | Ajouter un dépôt de pilotes | Outils › Pour le parc › Dépôt de pilotes › Ajouter un dépôt... |
 | Relier le poste à la console | Paramètres › Console centrale : adresse, jeton › Enregistrer › Tester la connexion |
