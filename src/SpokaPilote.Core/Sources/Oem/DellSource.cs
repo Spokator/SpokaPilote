@@ -115,6 +115,7 @@ public sealed class DellSource : IDriverSource
         }
 
         var results = new List<DriverCandidate>();
+        var skippedFirmware = 0;
         foreach (var (el, date) in latest.Values)
         {
             var type = el.Element("ComponentType")?.Attribute("value")?.Value;
@@ -170,6 +171,13 @@ public sealed class DellSource : IDriverSource
                 // Pas d'identification matérielle dans le catalogue : proposé mais non coché par défaut.
                 candidate.Kind = CandidateKind.Optional;
             }
+            else if (type == "FRMW")
+            {
+                // Firmware de SSD ou de station d'accueil sans identifiant matériel (le catalogue d'un modèle en liste
+                // des dizaines, pour toutes les variantes) : présence du matériel invérifiable, non proposé.
+                skippedFirmware++;
+                continue;
+            }
             else if (candidate.Kind == CandidateKind.Firmware && type == "BIOS" &&
                      string.Equals(version, context.System.BiosVersion, StringComparison.OrdinalIgnoreCase))
             {
@@ -180,7 +188,8 @@ public sealed class DellSource : IDriverSource
         }
         // BIOS déjà à jour (comparaison fiable) : candidat retiré ; état publié dans le rapport.
         BiosEvaluator.Finish(context, OemVendor.Dell, results);
-        Log.Info($"Catalogue Dell : {results.Count} paquet(s) pour le système {sku}.");
+        Log.Info($"Catalogue Dell : {results.Count} paquet(s) pour le système {sku}" +
+                 (skippedFirmware > 0 ? $" ; {skippedFirmware} firmware(s) sans identifiant matériel non proposé(s) (SSD, stations d'accueil)." : "."));
         return results;
     }
 

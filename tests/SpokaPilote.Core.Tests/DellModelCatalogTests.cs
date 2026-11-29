@@ -159,6 +159,7 @@ public sealed class DellModelCatalogTests
         Assert.Equal("68edea6d79d2ae84b17867385ee5d8b27af8aa4d498f928447446da788729045", bios.Sha256);
         Assert.Equal("51ccb1baf97180c87b52f46f174bafd0", bios.Md5);
         Assert.DoesNotContain(results, c => c.Title.Contains("Command | Update")); // application (APAC) ignorée
+        Assert.DoesNotContain(results, c => c.Title.Contains("Dock")); // firmware sans identifiant matériel : non proposé
 
         // BIOS à jour : état publié, candidat retiré ; sans --include-firmware, l'état est publié quand même.
         var upToDate = Context(bios: "1.36.0", firmware: true);
