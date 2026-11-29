@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 using SpokaPilote.App.Localization;
+using SpokaPilote.Core.Diagnostics;
 using SpokaPilote.Core.Engine;
 using SpokaPilote.Core.Infrastructure;
 using SpokaPilote.Core.Install;
@@ -33,6 +34,8 @@ public sealed class ToolsViewModel : ObservableObject
         AnalyzeDriverStoreCommand = new RelayCommand(AnalyzeDriverStoreAsync, () => !Shell.IsBusy);
         CleanDriverStoreCommand = new RelayCommand(CleanDriverStoreAsync, () => !Shell.IsBusy && _storeAnalysis is { Candidates.Count: > 0 });
         OpenLogsCommand = new RelayCommand(() => MainViewModel.OpenPath(AppPaths.Logs));
+        ExportDiagnosticCommand = new RelayCommand(ExportDiagnosticAsync, () => !Shell.IsBusy);
+        OpenDiagnosticFolderCommand = new RelayCommand(OpenDiagnosticFolder, () => LastDiagnostic is not null);
         OpenSpokaPrintCommand = new RelayCommand(OpenSpokaPrint);
     }
 
@@ -289,6 +292,75 @@ public sealed class ToolsViewModel : ObservableObject
     public ObservableCollection<string> LogLines => Shell.LogLines;
     public string LogsFolder => AppPaths.Logs;
     public RelayCommand OpenLogsCommand { get; }
+
+    // ------------------------------------------------------------------ diagnostic à transmettre
+
+    private bool _diagnosticAnonymize = true;
+    /// <summary>Anonymiser l'archive (coché par défaut : elle est faite pour être transmise).</summary>
+    public bool DiagnosticAnonymize { get => _diagnosticAnonymize; set => Set(ref _diagnosticAnonymize, value); }
+    private string _diagnosticResult = "";
+    public string DiagnosticResult { get => _diagnosticResult; private set => Set(ref _diagnosticResult, value); }
+    private string? _lastDiagnostic;
+    /// <summary>Dernière archive créée dans cette session (bouton « Ouvrir le dossier »).</summary>
+    public string? LastDiagnostic
+    {
+        get => _lastDiagnostic;
+        private set { if (Set(ref _lastDiagnostic, value)) OnPropertyChanged(nameof(HasDiagnostic)); }
+    }
+    public bool HasDiagnostic => LastDiagnostic is not null;
+    public RelayCommand ExportDiagnosticCommand { get; }
+    public RelayCommand OpenDiagnosticFolderCommand { get; }
+
+    private async Task ExportDiagnosticAsync()
+    {
+        var anonymize = DiagnosticAnonymize;
+        var folder = DiagnosticExport.DefaultFolder(AppPaths.Layout);
+        // Copie portable : le dossier Diagnostics de la clé, créé au besoin (l'archive part avec la clé).
+        if (AppPaths.IsPortable)
+            try { Directory.CreateDirectory(folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { folder = AppPaths.PortableHome!; }
+        var dialog = new SaveFileDialog
+        {
+            Title = Loc.T("Enregistrer le diagnostic"),
+            Filter = Loc.T("Archive de diagnostic (*.zip)|*.zip"),
+            FileName = DiagnosticExport.DefaultFileName(Shell.Machine?.ComputerName ?? Environment.MachineName, anonymize, DateTime.Now),
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (Directory.Exists(folder)) dialog.InitialDirectory = folder;
+        if (dialog.ShowDialog() != true) return;
+        var output = dialog.FileName;
+        // Analyse faite dans cette session : jointe telle quelle (le dernier rapport enregistré l'est aussi).
+        var scanJson = Shell.LastScan is { } scan ? ReportWriter.ToJson(scan) : null;
+        await Shell.RunBusyAsync(Loc.T("Préparation du diagnostic..."), async ct =>
+        {
+            var env = await Task.Run(() => DiagnosticProbes.ForThisPc(Shell.Settings, Core.Online.UpdateChecker.CurrentVersion.ToString(3)), ct);
+            var result = await DiagnosticExport.CreateAsync(env, new DiagnosticOptions
+            {
+                Anonymize = anonymize,
+                ScanJson = scanJson,
+                ScanLabel = scanJson is null ? null : "analyse de la session de l'interface",
+            }, output, new Progress<string>(m => Shell.Status = Loc.T(m)), ct);
+            LastDiagnostic = result.ArchivePath;
+            DiagnosticResult = (anonymize
+                    ? Loc.F("Diagnostic anonymisé prêt : {0} ({1}). Vous pouvez le transmettre.", Path.GetFileName(result.ArchivePath), DiagnosticArchive.FormatSize(result.ArchiveBytes))
+                    : Loc.F("Diagnostic NON anonymisé prêt : {0} ({1}). Il contient le nom du poste, les comptes et les adresses : ne le transmettez qu'à une personne de confiance.",
+                        Path.GetFileName(result.ArchivePath), DiagnosticArchive.FormatSize(result.ArchiveBytes)))
+                + (result.Notes.Count > 0 ? "\n" + Loc.F("{0} élément(s) non collecté(s) : voir README.txt dans l'archive.", result.Notes.Count) : "")
+                + (Shell.IsAdmin ? "" : "\n" + Loc.T("Sans droits administrateur, certaines informations manquent ; « Redémarrer en administrateur » pour un diagnostic complet."));
+            Shell.Status = Loc.T("Diagnostic exporté.");
+        });
+    }
+
+    private Task OpenDiagnosticFolder()
+    {
+        if (LastDiagnostic is { } path)
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { MainViewModel.OpenPath(Path.GetDirectoryName(path)!); }
+        }
+        return Task.CompletedTask;
+    }
 
     // ------------------------------------------------------------------ imprimantes → SpokaPrint
 

@@ -136,7 +136,8 @@ public partial class MainWindow : Window
     /// <c>SpokaPilote.App.exe --screenshot dossier [--scan] [--deep] [--lang en] [--theme dark|light] [--size 1000x660] [--alias PC-DEMO] [--expand]</c>.
     /// --deep : analyse complète au lieu de l'analyse rapide.
     /// Écrit page-N-nom.png pour chaque page de la navigation (page entière en plus dans complet-N-nom.png quand elle
-    /// défile), extra-pilotes-bloques.png si la politique bloque des pilotes, puis assistant-N.png pour chaque étape de
+    /// défile), extra-pilotes-bloques.png si la politique bloque des pilotes, extra-outils-diagnostic.png (carte « Exporter
+    /// un diagnostic » des Outils), puis assistant-N.png pour chaque étape de
     /// l'assistant, et quitte. Toute erreur d'interface : code 3.
     /// --alias remplace le nom de l'ordinateur (et masque le numéro de série) ; --expand ouvre les volets de détail.
     /// Les préférences de l'utilisateur (dernière page, premier lancement) ne sont pas modifiées.
@@ -180,6 +181,18 @@ public partial class MainWindow : Window
             await Task.Delay(700);
             Capture(Path.Combine(folder, "extra-pilotes-bloques.png"));
             _vm.Drivers.Filter = "all";
+        }
+
+        // Outils › Exporter un diagnostic : la carte amenée à l'écran (aide et documentation).
+        var tools = Array.IndexOf(MainViewModel.PageKeys, "outils");
+        if (PageHost.Child is Grid all && all.Children[tools] is FrameworkElement toolsPage &&
+            toolsPage.FindName("DiagnosticCard") is FrameworkElement diagnosticCard)
+        {
+            _vm.PageIndex = tools;
+            await Task.Delay(400);
+            diagnosticCard.BringIntoView();
+            await Task.Delay(500);
+            Capture(Path.Combine(folder, "extra-outils-diagnostic.png"));
         }
 
         // Assistant de premier lancement (non modal pour la capture).

@@ -221,7 +221,7 @@ public static class DiagnosticArchive
         return sb.ToString();
     }
 
-    internal static string FormatSize(long bytes) => bytes switch
+    public static string FormatSize(long bytes) => bytes switch
     {
         < 1024 => $"{bytes} o",
         < 1048576 => string.Format(CultureInfo.GetCultureInfo("fr-FR"), "{0:0.#} Ko", bytes / 1024.0),
