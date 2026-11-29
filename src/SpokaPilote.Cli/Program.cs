@@ -43,7 +43,8 @@ internal static partial class Program
 
         // Exécution élevée (tâche SYSTEM, agent, console administrateur) : dossier de données protégé avant tout usage
         // (contrôle rapide ; reprise complète au premier démarrage d'une version 4.0.1 ou si les droits ont été modifiés).
-        if (a.Command is not ("secure-data" or "proteger-donnees" or "version" or "--version")) DataProtection.OnStartup();
+        // « diagnostic » : lecture seule, l'état du dossier de données est relevé tel quel (jamais corrigé avant).
+        if (a.Command is not ("secure-data" or "proteger-donnees" or "version" or "--version" or "diagnostic" or "diagnostique")) DataProtection.OnStartup();
         // Configuration mise en quarantaine : signalée au début de chaque commande (sortie d'erreur : un --json reste exploitable).
         if (a.Command is not ("version" or "--version") && !(a.Command == "config" && a.Positional(0) is "restore" or "restaurer")) PrintQuarantineNotices();
 
@@ -74,6 +75,7 @@ internal static partial class Program
                 "driverstore" or "driver-store" or "magasin" => await DriverStoreAsync(a, cts.Token),
                 "agent" => await AgentAsync(a, cts.Token),
                 "secure-data" or "proteger-donnees" => SecureData(a),
+                "diagnostic" or "diagnostique" => await DiagnosticAsync(a, cts.Token),
                 "version" or "--version" => Version(),
                 _ => Help(a.Command),
             };
@@ -954,6 +956,7 @@ internal static partial class Program
         ["restaurer"] = "restore", ["parc"] = "fleet-report", ["mise-a-jour"] = "self-update", ["politique"] = "policy",
         ["planification"] = "schedule", ["serveur"] = "server", ["sante"] = "health", ["santé"] = "health",
         ["peripherique"] = "device", ["périphérique"] = "device", ["driver-store"] = "driverstore", ["magasin"] = "driverstore",
+        ["diagnostique"] = "diagnostic",
     };
 
     /// <summary>
@@ -1021,6 +1024,17 @@ internal static partial class Program
               spokapilote driverstore list [--all]              paquets tiers du magasin, utilisés ou non, taille
               spokapilote driverstore clean [--dry-run] [--yes] [--backup]
                                    supprime les anciennes versions inutilisées et remplacées (aperçu par défaut)
+
+            DIAGNOSTIC À TRANSMETTRE (support, chef de projet ; voir docs/OUTILS-TECHNICIEN.md)
+              spokapilote diagnostic [--out <fichier.zip>] [--anonymize] [--days 7] [--include-scan]
+                                   archive .zip en lecture seule : système, configuration (jeton jamais inclus),
+                                   journaux, dernier rapport, historique, pnputil, setupapi.dev.log, stratégies de
+                                   pilotes, état de la console et des tâches ; 20 Mo au plus (README.txt dedans)
+                --anonymize          nom du poste, comptes, domaine, n° de série, MAC/IP, serveurs, e-mails remplacés
+                                     par des pseudonymes stables (POSTE-1, IP-2...) : avant tout envoi hors du service
+                --days <n>           journaux des n derniers jours (7 par défaut, 1 à 90)
+                --include-scan       lance aussi une analyse (rien n'est installé) et joint son rapport
+                --out                défaut : <clé>\Diagnostics (copie portable), sinon le Bureau
 
             HISTORIQUE ET RETOUR ARRIÈRE
               spokapilote history                          interventions passées sur ce poste
