@@ -182,12 +182,28 @@ public static class DiagnosticProbes
                 if (WmiString(cs, "UserName") is { } user) seeds.UserNames.Add(user);
             }
         });
+        // Une personne = un pseudonyme : compte (« Pierre »), nom complet et dossier de profil (« pierr », nom tronqué d'un
+        // compte Microsoft) sont regroupés par SID.
+        var bySid = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        void Alias(string? sid, string? name)
+        {
+            if (string.IsNullOrWhiteSpace(sid) || string.IsNullOrWhiteSpace(name)) return;
+            if (!bySid.TryGetValue(sid, out var names)) bySid[sid] = names = new List<string>();
+            names.Add(name.Trim());
+        }
         Try(() =>
         {
-            foreach (var u in Wmi("SELECT Name, FullName FROM Win32_UserAccount WHERE LocalAccount = TRUE"))
+            using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+            Alias(me.User?.Value, Environment.UserName);
+            Alias(me.User?.Value, me.Name);
+        });
+        Try(() =>
+        {
+            foreach (var u in Wmi("SELECT Name, FullName, SID FROM Win32_UserAccount WHERE LocalAccount = TRUE"))
             {
-                if (WmiString(u, "Name") is { } name) seeds.UserNames.Add(name);
-                if (WmiString(u, "FullName") is { Length: > 0 } full) seeds.UserNames.Add(full);
+                var sid = WmiString(u, "SID");
+                Alias(sid, WmiString(u, "Name"));
+                Alias(sid, WmiString(u, "FullName"));
             }
         });
         Try(() =>
@@ -198,9 +214,10 @@ public static class DiagnosticProbes
                 if (!sid.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !sid.StartsWith("S-1-12-", StringComparison.Ordinal)) continue;
                 using var profile = list!.OpenSubKey(sid);
                 if (profile?.GetValue("ProfileImagePath") is string path && Path.GetFileName(path.TrimEnd('\\')) is { Length: > 0 } leaf)
-                    seeds.UserNames.Add(leaf);
+                    Alias(sid, leaf);
             }
         });
+        seeds.UserAliasGroups.AddRange(bySid.Values);
 
         Try(() =>
         {

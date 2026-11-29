@@ -65,6 +65,9 @@ public static class DiagnosticCollector
         var files = new List<DiagnosticFile>();
         var notes = new List<string>();
         var adminNote = env.IsElevated ? "" : " (droits administrateur nécessaires)";
+        if (!env.IsElevated)
+            notes.Add("Exécution non élevée : l'état des tâches planifiées (compte SYSTEM), le contenu du dossier Quarantaine et le test du " +
+                      "jeton de la console (jeton lisible des seuls administrateurs) peuvent manquer.");
 
         progress?.Report("Résumé du système...");
         files.Add(new DiagnosticFile { Path = "systeme.txt", Content = await SystemTextAsync(env, notes, ct), Source = "inventaire du poste", Priority = 0 });

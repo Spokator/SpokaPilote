@@ -134,6 +134,7 @@ public sealed class DiagnosticArchiveTests : IDisposable
         Assert.Contains(@"20261128-100000\settings.json", entries["configuration/quarantaine.txt"]);
         Assert.Contains("\"serverToken\": \"[SECRET-RETIRÉ]\"", entries["configuration/settings.json"]);
         Assert.Contains(anonymize ? "ANONYMISÉ" : "NON ANONYMISÉ", entries["README.txt"]);
+        Assert.Contains("« config set ServerToken <jeton> »", entries["README.txt"]); // le README n'est pas abîmé par le retrait des secrets
 
         var all = string.Join("\n", entries.Values);
         if (anonymize)

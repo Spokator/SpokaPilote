@@ -138,7 +138,9 @@ public static class DiagnosticArchive
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var temp = full + ".tmp-" + Environment.ProcessId;
         var entries = kept.Select(f => new DiagnosticEntry(f.Path, Utf8.GetByteCount(f.Content), f.Truncated, f.Source)).ToList();
-        var pseudonyms = anonymizer?.Counts.ToDictionary(kv => kv.Key, kv => kv.Value) ?? new Dictionary<PseudonymKind, int>();
+        for (var i = 0; i < omitted.Count; i++) omitted[i] = anonymizer?.Apply(omitted[i]) ?? omitted[i];
+        var pseudonyms = anonymizer is null ? new Dictionary<PseudonymKind, int>()
+            : DiagnosticAnonymizer.CountUsed(kept.Select(f => f.Content).Concat(kept.Select(f => f.Source)).Concat(notesOut));
         try
         {
             using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -146,10 +148,11 @@ public static class DiagnosticArchive
             {
                 var now = options.Now ?? DateTime.Now;
                 var readme = Readme(header, options, entries, pseudonyms, redactor.Redactions, notesOut, omitted, now);
+                // README et sommaire : textes de SpokaPilote, notes et origines déjà traitées ci-dessus (le README cite
+                // les formes de secrets retirées : il ne repasse pas par le retrait).
                 var manifest = Manifest(entries, omitted, now);
-                if (anonymizer is not null) manifest = anonymizer.Apply(manifest);
-                AddEntry(zip, ReadmeName, redactor.Apply(readme), now);
-                AddEntry(zip, ManifestName, redactor.Apply(manifest), now);
+                AddEntry(zip, ReadmeName, readme, now);
+                AddEntry(zip, ManifestName, manifest, now);
                 foreach (var f in kept) AddEntry(zip, f.Path, f.Content, now);
             }
             File.Move(temp, full, overwrite: true);

@@ -57,7 +57,9 @@ public sealed partial class SecretRedactor
         regex.Replace(text, m =>
         {
             var value = m.Groups["value"];
-            if (value.Success && (value.Value.Length == 0 || value.Value.Contains(Marker, StringComparison.Ordinal) || value.Value is "-" or "null")) return m.Value;
+            // Rien à retirer : vide, déjà retiré, « - » (lecture sur l'entrée standard), exemple d'aide (« <jeton> »).
+            if (value.Success && (value.Value.Length == 0 || value.Value.Contains(Marker, StringComparison.Ordinal) || value.Value is "-" or "null" ||
+                                  value.Value.StartsWith('<') || value.Value.StartsWith('('))) return m.Value;
             Redactions++;
             return evaluator(m);
         });

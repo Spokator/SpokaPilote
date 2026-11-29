@@ -154,6 +154,19 @@ public sealed class DiagnosticAnonymizerTests
     }
 
     [Fact]
+    public void Account_full_name_and_profile_folder_of_one_person_share_a_pseudonym()
+    {
+        // Compte Microsoft : compte « Pierre », dossier de profil tronqué « pierr », nom complet.
+        var seeds = new AnonymizationSeeds();
+        seeds.UserAliasGroups.Add(["Pierre", @"PC-PIERRE\Pierre", "pierr", "Pierre Durand"]);
+        seeds.UserAliasGroups.Add(["compta", "compta"]);
+        seeds.ComputerNames.Add("PC-PIERRE");
+        var a = new DiagnosticAnonymizer(seeds);
+        var result = a.Apply(@"Session PC-PIERRE\Pierre, profil C:\Users\pierr\AppData, Durand ; C:\Users\compta\Desktop");
+        Assert.Equal(@"Session POSTE-1\UTILISATEUR-1, profil C:\Users\UTILISATEUR-1\AppData, UTILISATEUR-1 ; C:\Users\UTILISATEUR-2\Desktop", result);
+    }
+
+    [Fact]
     public void Short_or_generic_names_are_never_replaced_everywhere()
     {
         var seeds = new AnonymizationSeeds();
@@ -182,7 +195,8 @@ public sealed class DiagnosticAnonymizerTests
             "spokapilote config set ServerToken inconnu-abcdefgh ; spokapilote config set ServerToken -",
             "https://console.local/api?token=inconnu-tok&x=1 https://admin:motdepasse@srv.local/depot",
             $"échappé {Uri.EscapeDataString(token)}",
-            "password=hunter22 ; jeton refusé ou absent");
+            "password=hunter22 ; jeton refusé ou absent",
+            "Aucun jeton configuré : spokapilote config set ServerToken <jeton>.");
         var result = r.Apply(text);
 
         foreach (var secret in new[] { token, "autre-jeton-inconnu", "p@ss", "abcdefghijklmnopqrstuvwxyz0123", "inconnu-1234567890", "inconnu-0987654321",
@@ -191,6 +205,7 @@ public sealed class DiagnosticAnonymizerTests
         Assert.Contains("config set ServerToken -", result); // « - » : lecture sur l'entrée standard, rien à retirer
         Assert.Contains(@"""tokenFile"": ""C:\\x""", result); // un chemin n'est pas un secret
         Assert.Contains("jeton refusé ou absent", result);
+        Assert.Contains("config set ServerToken <jeton>.", result); // message d'aide : rien à retirer
         Assert.True(r.Redactions >= 10);
     }
 }

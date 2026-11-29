@@ -32,6 +32,11 @@ public sealed class AnonymizationSeeds
     public List<string> ComputerNames { get; } = new();
     /// <summary>Comptes, noms complets, dossiers de profil.</summary>
     public List<string> UserNames { get; } = new();
+    /// <summary>
+    /// Noms d'une même personne (compte « Pierre », nom complet, dossier de profil « pierr ») : un seul pseudonyme. Les
+    /// groupes passent avant <see cref="UserNames"/>.
+    /// </summary>
+    public List<IReadOnlyList<string>> UserAliasGroups { get; } = new();
     public List<string> Domains { get; } = new();
     public List<string> SerialNumbers { get; } = new();
     /// <summary>MachineGuid, UUID SMBIOS.</summary>
@@ -90,6 +95,11 @@ public sealed partial class DiagnosticAnonymizer
         if (seeds is null) return;
         foreach (var v in seeds.ComputerNames) AddKnown(PseudonymKind.Computer, v);
         foreach (var v in seeds.Domains) AddDomain(v);
+        foreach (var group in seeds.UserAliasGroups)
+        {
+            string? pseudonym = null;
+            foreach (var v in group) pseudonym = AddUser(v, pseudonym) ?? pseudonym;
+        }
         foreach (var v in seeds.UserNames) AddUser(v);
         foreach (var v in seeds.SerialNumbers) AddKnown(PseudonymKind.Serial, v, minLength: 4);
         foreach (var v in seeds.Guids) AddGuid(v);
@@ -98,8 +108,22 @@ public sealed partial class DiagnosticAnonymizer
         foreach (var v in seeds.Servers) AddServer(v);
     }
 
-    /// <summary>Nombre de valeurs distinctes remplacées, par catégorie (pour le README).</summary>
+    /// <summary>Nombre de pseudonymes attribués, par catégorie (valeurs connues d'avance comprises, même absentes des textes).</summary>
     public IReadOnlyDictionary<PseudonymKind, int> Counts => _counters;
+
+    /// <summary>Pseudonymes distincts réellement présents dans ces textes anonymisés, par catégorie (README).</summary>
+    public static Dictionary<PseudonymKind, int> CountUsed(IEnumerable<string> texts)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var text in texts)
+            foreach (Match m in UsedPseudonymPattern().Matches(text)) used.Add(m.Value);
+        var labels = Enum.GetValues<PseudonymKind>().ToDictionary(Label);
+        return used.Select(u => u.StartsWith("S-1-5-21-", StringComparison.Ordinal) ? PseudonymKind.Sid : labels[u[..u.LastIndexOf('-')]])
+            .GroupBy(k => k).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    [GeneratedRegex(@"(?<![\w-])(?:NUMERO-SERIE|SERIE-USB|GUID-POSTE|UTILISATEUR|COURRIEL|SERVEUR|DOMAINE|POSTE|IPV6|MAC|IP)-\d+(?![\w])|S-1-5-21-ANONYME-\d+", RegexOptions.CultureInvariant)]
+    private static partial Regex UsedPseudonymPattern();
 
     /// <summary>Libellé du pseudonyme d'une catégorie.</summary>
     public static string Label(PseudonymKind kind) => kind switch
@@ -169,18 +193,19 @@ public sealed partial class DiagnosticAnonymizer
         return pseudonym;
     }
 
-    private void AddUser(string? value)
+    private string? AddUser(string? value, string? pseudonym = null)
     {
         var v = value?.Trim();
-        if (string.IsNullOrEmpty(v)) return;
+        if (string.IsNullOrEmpty(v)) return null;
         // « PC\bob », « CORP\bob » : le compte seul (le domaine ou le poste sont des valeurs à part).
         var slash = v.LastIndexOf('\\');
         if (slash >= 0) v = v[(slash + 1)..];
-        var pseudonym = AddKnown(PseudonymKind.User, v);
-        if (pseudonym is null) return;
+        pseudonym = AddKnown(PseudonymKind.User, v, pseudonym: pseudonym);
+        if (pseudonym is null) return null;
         // Nom complet « Pierre Dupont » : chaque mot aussi (« Pierre » seul, dans un message ou un nom de dossier).
         foreach (var word in v.Split([' ', '.', '-', '_'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             if (word.Length >= 3 && word != v) AddKnown(PseudonymKind.User, word, pseudonym: pseudonym);
+        return pseudonym;
     }
 
     private void AddDomain(string? value)
