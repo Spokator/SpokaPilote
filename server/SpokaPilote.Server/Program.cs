@@ -7,6 +7,7 @@ using SpokaPilote.Server.Cache;
 using SpokaPilote.Server.Jobs;
 using SpokaPilote.Server.Security;
 using SpokaPilote.Server.Storage;
+using SpokaPilote.Server.Updates;
 
 // SpokaPilote Server : console centrale auto-hébergée. Les postes y envoient leurs rapports d'analyse
 // (« spokapilote scan » avec ServerUrl configuré) ; l'IT suit le parc depuis la console web servie par ce même processus.
@@ -40,6 +41,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StorageMaintenance
 // ---- Cache de pilotes et de catalogues (4.0) : fichiers officiels et catalogues servis aux postes depuis /data/cache.
 builder.Services.AddSpokaPiloteDriverCache();
 // ---- fin du cache de pilotes
+// ---- Relais des mises à jour (4.2) : dernière Release de SpokaPilote / SpokaPrint servie aux postes (GET /api/updates/{produit}).
+builder.Services.AddSpokaPiloteUpdateRelay();
 // Les accès à SQLite sont synchrones : assez de fils prêts d'emblée pour absorber un afflux sans attendre la croissance
 // progressive du pool (les requêtes des postes restent bornées par le contrôle d'admission).
 ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
@@ -87,6 +90,7 @@ app.MapSpokaPiloteApi();
 // ---- Cache de pilotes (4.0) : /api/cache/*, /api/settings/cache
 app.MapDriverCacheApi();
 // ---- fin du cache de pilotes
+app.MapUpdateRelayApi();
 app.MapFallback("/api/{**path}", () => Results.Json(new ApiError("Route d'API inconnue."), statusCode: StatusCodes.Status404NotFound));
 
 app.Run();

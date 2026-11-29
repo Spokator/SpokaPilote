@@ -157,8 +157,14 @@ public static partial class DriverCacheEndpoints
         DriverCacheStore cache)
     {
         if (Disabled(http, cache, catalogs: false) is { } off) return off;
-        if (!TryParseOfficial(url, out var uri, out var error)) return Refuse(http, cache, error);
+        // 4.2 : installeurs des mises à jour — Releases GitHub de SpokaPilote et de SpokaPrint seulement
+        // (https://github.com/<dépôt>/releases/download/<tag>/<fichier>), empreinte SHA-256 obligatoire.
+        var releaseAsset = Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var asset) && GitHubReleases.IsReleaseAsset(asset);
+        Uri uri;
+        if (releaseAsset) uri = asset!;
+        else if (!TryParseOfficial(url, out uri, out var error)) return Refuse(http, cache, error);
         if (!Hex(sha256, 64) || !Hex(sha1, 40) || !Hex(md5, 32)) return Bad("Empreinte invalide (sha256 : 64, sha1 : 40, md5 : 32 caractères hexadécimaux).");
+        if (releaseAsset && string.IsNullOrEmpty(sha256)) return Bad("Fichier de Release GitHub : empreinte SHA-256 obligatoire (paramètre sha256).");
         var expected = new ExpectedHashes(Empty(sha256), Empty(sha1), Empty(md5));
         var lookup = cache.BeginFile(uri, expected, size is > 0 ? size : null);
         switch (lookup.Kind)

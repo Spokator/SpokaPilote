@@ -120,9 +120,12 @@ public sealed class DriverCacheStore : IDisposable
     public FileLookup BeginFile(Uri url, ExpectedHashes expected, long? sizeHint)
     {
         var settings = Settings;
-        if (!OfficialHosts.IsOfficialDownload(url))
+        if (!OfficialHosts.IsOfficialDownload(url) && !GitHubReleases.IsReleaseAsset(url))
             return new FileLookup(LookupKind.Refused, Status: 403, Message: $"{url.Host} ne fait pas partie des sources officielles autorisées.",
                 CacheHeader: "refused");
+        // Installeur de mise à jour (Release GitHub de SpokaPilote / SpokaPrint) : jamais mis en cache sans empreinte attendue.
+        if (GitHubReleases.IsReleaseAsset(url) && expected.Sha256 is null)
+            return new FileLookup(LookupKind.Refused, Status: 403, Message: "Fichier de Release GitHub : empreinte SHA-256 obligatoire.", CacheHeader: "refused");
         var key = "file:" + Normalize(url);
         lock (_lock)
         {
@@ -166,6 +169,13 @@ public sealed class DriverCacheStore : IDisposable
         }
     }
 
+    /// <summary>« propriétaire/nom » d'une adresse acceptée par <see cref="GitHubReleases.IsReleaseAsset"/>.</summary>
+    private static string ReleaseRepository(Uri url)
+    {
+        var s = url.AbsolutePath.Split('/');
+        return s[1] + "/" + s[2];
+    }
+
     /// <summary>Téléchargement unique en cours : les lecteurs suivent l'écriture du fichier temporaire.</summary>
     public sealed class Flight(string key, Uri url, string tempPath, ExpectedHashes expected, long? sizeHint)
     {
@@ -198,7 +208,12 @@ public sealed class DriverCacheStore : IDisposable
         {
             using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
             stall.CancelAfter(TimeSpan.FromSeconds(60));
-            using var response = await _origin.GetAsync(flight.Url, u => OfficialHosts.IsOfficialDownload(u), stall.Token).ConfigureAwait(false);
+            // Redirections : domaines officiels pour un pilote ; pour un fichier de Release GitHub, la même Release
+            // (même dépôt) ou les serveurs de fichiers de GitHub — mêmes règles que le client (GitHubReleases).
+            Func<Uri, bool> allowed = GitHubReleases.IsReleaseAsset(flight.Url)
+                ? u => GitHubReleases.IsDownloadHop(u, ReleaseRepository(flight.Url))
+                : u => OfficialHosts.IsOfficialDownload(u);
+            using var response = await _origin.GetAsync(flight.Url, allowed, stall.Token).ConfigureAwait(false);
             flight.OriginStatus = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
                 throw new FlightException($"La source officielle a répondu {(int)response.StatusCode} ({flight.Url.Host}).");
