@@ -125,8 +125,10 @@ public sealed class SettingsViewModel : ObservableObject
     {
         UpdateStatusText = Loc.T("Recherche d'une nouvelle version...");
         var ok = await Shell.CheckForUpdateAsync();
-        UpdateStatusText = !ok ? Loc.T("Vérification impossible (pas d'accès à GitHub). Réessayez plus tard.")
-            : Shell.HasUpdate ? Shell.UpdateLabel
-            : Loc.T("✓ Vous avez la dernière version.");
+        // Échec, limitation GitHub ou version non installable : message de la source configurée (UpdateSource).
+        UpdateStatusText = Shell.HasUpdate ? Shell.UpdateLabel
+            : ok && !Shell.UpdateBlocked ? Loc.T("✓ Vous avez la dernière version.")
+            : Shell.LastUpdateCheckMessage.Length > 0 ? Shell.LastUpdateCheckMessage
+            : Loc.T("Vérification impossible (pas d'accès à GitHub). Réessayez plus tard.");
     }
 }

@@ -281,12 +281,19 @@ internal static partial class Program
                     return (new AgentJobResult(false, ExitError, "Mode portable : la mise à jour automatique n'est pas disponible (aucun installeur n'est lancé depuis une clé USB)."), null);
                 var current = UpdateChecker.CurrentVersion;
                 WriteLine($"Version installée : {current.ToString(3)}", ConsoleColor.White);
-                var update = await UpdateChecker.CheckAsync(current, ct);
-                if (update is null) return (new AgentJobResult(true, ExitOk, $"SpokaPilote est à jour ({current.ToString(3)})."), null);
+                // Source configurée (UpdateSource) : GitHub par la console, console seule ou dossier interne.
+                var check = await UpdateChecker.CheckForUpdatesAsync(current, automatic: false, ct);
+                if (check.Update is not { } update)
+                    return (check.Status == UpdateCheckStatus.UpToDate
+                        ? new AgentJobResult(true, ExitOk, $"SpokaPilote est à jour ({current.ToString(3)}, source : {check.Source}).")
+                        : new AgentJobResult(false, ExitError, check.Message), null);
+                if (update.TrustProblem is { } trust) return (new AgentJobResult(false, ExitError, trust), null);
                 if (job.DryRun)
-                    return (new AgentJobResult(true, ExitOk, $"Simulation : la version {update.Version.ToString(3)} serait installée (actuelle : {current.ToString(3)})."), null);
-                // Empreinte SHA-256 publiée par GitHub obligatoire (sinon UpdateIntegrityException : rien n'est lancé),
-                // signature contrôlée si l'installeur est signé, revérifiées juste avant le lancement en SYSTEM.
+                    return (new AgentJobResult(true, ExitOk, $"Simulation : la version {update.Version.ToString(3)} serait installée (actuelle : {current.ToString(3)} ; " +
+                                                             $"source : {check.Source} ; {DescribeDigest(update)})."), null);
+                // Empreinte SHA-256 de confiance obligatoire (GitHub lu directement, dossier interne, ou console par choix
+                // explicite) — ou, GitHub injoignable, signature de l'éditeur de la version en cours, produit et version
+                // vérifiés ; sinon UpdateIntegrityException : rien n'est lancé. Revérifiées juste avant le lancement en SYSTEM.
                 string file;
                 try
                 {
@@ -296,7 +303,7 @@ internal static partial class Program
                 {
                     return (new AgentJobResult(false, ExitError, ex.Message), null);
                 }
-                WriteLine("Installeur téléchargé et vérifié (taille + SHA-256 publiés par GitHub, signature si présente).", ConsoleColor.Green);
+                WriteLine($"Installeur téléchargé et vérifié ({DescribeDigest(update)}, signature si présente).", ConsoleColor.Green);
                 return (new AgentJobResult(true, ExitOk, $"Version {update.Version.ToString(3)} téléchargée et vérifiée : installation silencieuse lancée."),
                     () =>
                     {

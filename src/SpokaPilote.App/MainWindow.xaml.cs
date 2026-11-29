@@ -125,7 +125,8 @@ public partial class MainWindow : Window
         if (!IsScreenshotMode)
         {
             RunOnboardingIfNeeded();
-            await _vm.CheckForUpdateAsync();
+            // Vérification automatique : au plus une par UpdateCheckIntervalHours (étalée), sinon le dernier résultat connu.
+            await _vm.CheckForUpdateAsync(automatic: true);
             return;
         }
         await RunScreenshotModeAsync(Argument("--screenshot")!);
