@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — SpokaPilote et SpokaPrint</title>
+<meta name="description" content="Politique de confidentialité de SpokaPilote et SpokaPrint : aucune télémétrie, aucune donnée envoyée à l'éditeur ; contacts limités aux sources officielles de pilotes et à GitHub pour les mises à jour.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{ROOT}}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ROOT}}assets/style.css">
+<script src="{{ROOT}}assets/site.js" defer></script>
+</head>
+<body data-page="confidentialite">
+<!--#header-->
+<main id="contenu">
+
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Confidentialité</p>
+    <h1>Politique de confidentialité</h1>
+    <p class="lead">Applications <strong>SpokaPilote</strong> et <strong>SpokaPrint</strong> (Windows), éditeur Spokator.
+      En bref : <strong>aucune donnée n'est envoyée à l'éditeur</strong>, aucune télémétrie, aucun compte, aucune
+      publicité.</p>
+    <p>English summary: SpokaPilote and SpokaPrint send no data to the publisher — no telemetry, no account, no ads. They
+      only contact official driver sources (Microsoft, PC and component manufacturers) and GitHub for app updates, and,
+      only if your organisation configures it, your organisation's own console server.</p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>1. Données traitées sur votre ordinateur</h2>
+    <p>Pour trouver les bons pilotes, l'application lit localement l'inventaire matériel de l'ordinateur : modèle,
+      fabricant, numéro de série, version de Windows et du BIOS, liste des périphériques et de leurs pilotes, imprimantes
+      installées et, pour SpokaPrint, imprimantes découvertes sur le réseau local. Ces informations restent sur
+      l'ordinateur (rapports, journaux et historique dans le dossier de données de l'application).</p>
+
+    <h2>2. Ce qui sort de l'ordinateur, et vers qui</h2>
+    <ul class="checklist">
+      <li><strong>Sources officielles de pilotes</strong> (Microsoft Windows Update et Microsoft Update Catalog, Dell, HP,
+        Lenovo, Microsoft Surface, NVIDIA) : l'application télécharge leurs catalogues et pilotes. Ces requêtes
+        contiennent les éléments techniques nécessaires (par exemple le modèle de l'ordinateur ou l'identifiant d'un
+        composant), comme lorsque vous utilisez leurs sites ; elles sont soumises aux politiques de confidentialité de
+        ces éditeurs.</li>
+      <li><strong>GitHub</strong> : vérification et téléchargement des nouvelles versions (pour la version installée
+        hors Microsoft Store) et de la liste publique des pilotes à éviter. Aucune donnée de l'ordinateur n'est envoyée.</li>
+      <li><strong>Microsoft Store</strong> : pour la version du Store, les mises à jour sont gérées par le Store,
+        conformément à la politique de confidentialité de Microsoft.</li>
+      <li><strong>Console de votre organisation</strong> (facultatif) : si votre service informatique a configuré sa
+        propre console SpokaPilote Server, les rapports d'inventaire sont envoyés <strong>uniquement à ce serveur</strong>,
+        hébergé et contrôlé par votre organisation. L'éditeur n'y a pas accès.</li>
+    </ul>
+
+    <h2>3. Ce que l'éditeur ne fait jamais</h2>
+    <ul class="checklist">
+      <li>Collecter, recevoir ou vendre des données personnelles ou d'usage.</li>
+      <li>Intégrer de la publicité, un traceur ou un service d'analyse tiers.</li>
+      <li>Installer un pilote ou une imprimante sans action de l'utilisateur ou configuration explicite de son
+        organisation.</li>
+    </ul>
+
+    <h2>4. Diagnostic</h2>
+    <p>La fonction « Exporter un diagnostic » crée un fichier sur votre ordinateur ; rien n'est envoyé automatiquement.
+      Vous choisissez de le transmettre ou non, et l'option d'anonymisation retire noms, comptes, adresses et numéros de
+      série.</p>
+
+    <h2>5. Organisations</h2>
+    <p>Pour un déploiement en entreprise avec la console, la fiche destinée au délégué à la protection des données
+      détaille les données traitées, leur conservation et les droits des personnes :
+      <a href="{{ROOT}}docs/donnees-et-rgpd.html">Données et RGPD</a>.</p>
+
+    <h2>6. Contact</h2>
+    <p>Questions sur cette politique : ouvrez un ticket sur
+      <a href="https://github.com/Spokator/SpokaPilote/issues">github.com/Spokator/SpokaPilote/issues</a>.</p>
+    <p class="section-intro">Dernière mise à jour : 30 novembre 2026.</p>
+  </div>
+</section>
+
+</main>
+<!--#footer-->
+</body>
+</html>
