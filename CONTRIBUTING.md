@@ -16,7 +16,11 @@ le nom du poste). Une faille de sécurité ne se signale **jamais** dans un tick
    dotnet build SpokaPilote.sln          # aucun avertissement
    dotnet test SpokaPilote.sln           # tous les tests passent
    .\scripts\build-installer.ps1 -Arch x64 -SkipTests   # si vous touchez l'interface ou l'installation
+   .\scripts\catalog-canary.ps1          # si vous touchez la lecture d'un catalogue constructeur (réseau requis)
    ```
+   La veille des catalogues (`scripts\catalog-canary.ps1`, workflow hebdomadaire `catalogues.yml`) télécharge un petit
+   échantillon réel chez chaque constructeur, hors du dépôt, et le fait lire par le moteur : elle ouvre un ticket
+   « Catalogues : changement détecté chez … » si un format change. Ne commitez jamais ces fichiers.
 3. Ouvrez une pull request en décrivant le besoin et ce que vous avez testé.
 
 ## Principes à respecter
