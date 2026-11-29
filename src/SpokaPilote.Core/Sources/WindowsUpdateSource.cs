@@ -57,6 +57,9 @@ public sealed partial class WindowsUpdateSource : IDriverSource
         catch (COMException ex)
         {
             Log.Warn($"Windows Update a refusé la recherche (0x{ex.HResult:X8}). Stratégie d'entreprise ou service arrêté ?");
+            // Recherche par WSUS (gestion de l'entreprise respectée) : un serveur injoignable ne doit pas passer pour « rien à installer ».
+            if (context.ManagedPolicy is { WsusConfigured: true } && !bypass)
+                context.Warnings.TryAdd(Name, $"recherche par WSUS ({context.ManagedPolicy.WsusServer}) en échec (0x{ex.HResult:X8}) : serveur injoignable ou refus ; résultats incomplets.");
             return results;
         }
 
