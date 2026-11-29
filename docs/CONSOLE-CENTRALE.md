@@ -1005,8 +1005,8 @@ depuis la 3.1, quand `freeRatio` de `/api/metrics` dépasse 30 % : `POST /api/ad
 
 ## 12. Cache de pilotes
 
-Sans cache, 5 000 postes téléchargent chacun le même pilote NVIDIA de 1 Go, le même `CatalogPC.cab` de Dell, les mêmes
-références HP ; et des milliers de postes derrière une même adresse IP publique se font limiter par le Microsoft Update
+Sans cache, 5 000 postes téléchargent chacun le même pilote NVIDIA de 1 Go, le même index des catalogues Dell
+(`CatalogIndexPC.cab`) et le catalogue de leur modèle, les mêmes références HP ; et des milliers de postes derrière une même adresse IP publique se font limiter par le Microsoft Update
 Catalog (« Too many search requests »). Avec la console 4.0 et des postes 4.0, **la console télécharge une fois, les
 postes se servent chez elle** (réseau local), et elle relaie les catalogues avec une durée de conservation.
 
@@ -1032,8 +1032,9 @@ postes se servent chez elle** (réseau local), et elle relaie les catalogues ave
   - limite ses téléchargements simultanés vers les sources (`SPOKAPILOTE_CACHE_MAX_DOWNLOADS`, 8) : au-delà, le poste
     télécharge directement.
 - **Catalogues** (`/api/cache/catalog*`) : les postes 4.0.1 n'y demandent que ce qu'ils peuvent authentifier seuls —
-  les catalogues `.cab` **signés** par leur éditeur : `CatalogPC.cab` et `DriverPackCatalog.cab` (Dell), références et
-  catalogue des packs HP — et, à titre d'indication, les pages de **recherche** du Microsoft Update Catalog (clé : la
+  les catalogues `.cab` **signés** par leur éditeur : index des catalogues par modèle `CatalogIndexPC.cab` et
+  `DriverPackCatalog.cab` (Dell ; l'ancien catalogue général `CatalogPC.cab`, que Dell ne régénère plus depuis juin
+  2026, n'est plus demandé qu'en repli), références et catalogue des packs HP — et, à titre d'indication, les pages de **recherche** du Microsoft Update Catalog (clé : la
   recherche normalisée — casse et espaces). Le reste est toujours lu directement à la source (voir le modèle de
   sécurité ci-dessous). Chaque catalogue est gardé `SPOKAPILOTE_CACHE_CATALOG_HOURS` heures (12 par défaut) puis
   redemandé une fois pour tout le parc ; un catalogue absent de la source (`404`) est mémorisé une heure (les postes
@@ -1041,6 +1042,11 @@ postes se servent chez elle** (réseau local), et elle relaie les catalogues ave
   poste date sa copie locale du moment où la console l'a obtenue : l'âge maximal compte depuis la source. (Les postes
   4.0.0 demandent encore à la console le catalogue Lenovo, les réponses NVIDIA et les liens du Microsoft Update
   Catalog : la console 4.0.1 refuse, et ils vont à la source.)
+- **Catalogue Dell d'un modèle** (`https://downloads.dell.com/FOLDER…/Latitude_0C0C.cab`, désigné par l'index pour le
+  SKU système du poste) : demandé comme un **fichier** (`/api/cache/file?sha256=`), avec le SHA-256 que publie l'index
+  signé. Le poste ne garde la copie de la console que si elle a exactement cette empreinte, puis vérifie sa signature
+  Dell ; il n'y a pas de limite d'âge pour ce fichier (un modèle ancien garde légitimement un catalogue ancien) : c'est
+  l'index, lui soumis à la règle des 30 jours ci-dessous, qui désigne la version à jour.
 - **Microsoft Update Catalog** : la console fait ses recherches deux à la fois, espacées de 400 ms. Une page
   « Too many search requests » **n'est jamais mise en cache** : la console suspend ses recherches 3 minutes et répond
   `429` + `Retry-After` (ou sert la copie précédente) ; le poste applique alors sa pause habituelle (et, en mode
@@ -1083,12 +1089,13 @@ officielle. Côté poste (`Online/ConsoleCache`, `Install/Downloader`) :
    - Un `.cab` (Dell, HP) reçu de la console doit porter une signature Authenticode valide **de l'éditeur attendu**
      (Dell pour `downloads.dell.com`, HP pour `hpia.hpcloud.hp.com`), certificat non révoqué (révocation invérifiable
      tolérée et journalisée, pour les sites sans accès Internet direct), sinon il est refusé et téléchargé directement.
-   - **Pas d'ancien catalogue resservi** (4.0.1) : un ancien `CatalogPC.cab` reste validement signé. Le poste retient,
+   - **Pas d'ancien catalogue resservi** (4.0.1) : un ancien `CatalogIndexPC.cab` reste validement signé. Le poste retient,
      par adresse, la date de signature (horodatage Authenticode) du plus récent catalogue accepté et la dernière fois que
      la source elle-même le lui a servi (`catalog-freshness.json` dans son cache). Une copie de la console plus ancienne
      que le dernier catalogue accepté est refusée (avertissement « Copie fournie par la console REFUSÉE ») ; une copie
      signée il y a plus de **30 jours** n'est acceptée que si la source a servi directement cette même version au poste
-     il y a moins de 30 jours (cas des catalogues rarement republiés : `CatalogPC.cab` de Dell date de juin 2026) ;
+     il y a moins de 30 jours (cas des catalogues rarement republiés, comme l'ancien `CatalogPC.cab` de Dell, figé
+     depuis juin 2026 ; l'index `CatalogIndexPC.cab`, lui, est régénéré chaque jour) ;
      sinon, téléchargement direct, qui renouvelle cette confirmation. Un catalogue sans horodatage n'est jamais
      relayé. Le rejeu est ainsi borné à 30 jours. L'en-tête `X-SpokaPilote-Fetched-At` de la console ne sert qu'à dater
      la copie locale, jamais à juger de sa fraîcheur.
@@ -1180,9 +1187,10 @@ spokapilote server status
 
 **Préchargement** (site isolé, réseau à préserver aux heures de bureau) : page Paramètres, ou
 `POST /api/cache/prefetch` avec `{ "models": ["Latitude 7440"] }` ou `{ "all": true }`. La console lit les derniers
-rapports des postes de ces modèles (25 par modèle au plus), télécharge leurs catalogues constructeur (Dell, référence HP
-de la plateforme et de la version de Windows, catalogue Lenovo du type de machine) puis les paquets qui leur sont
-proposés (dans la limite de 80 % du cache). Les candidats du Microsoft Update Catalog, résolus à l'installation, n'y
+rapports des postes de ces modèles (25 par modèle au plus), télécharge leurs catalogues constructeur (Dell : index
+`CatalogIndexPC.cab`, que la console lit elle-même, puis le catalogue de chaque modèle vu — SKU système des rapports —
+rangé sous le SHA-256 de l'index, et `DriverPackCatalog.cab` ; référence HP de la plateforme et de la version de
+Windows) puis les paquets qui leur sont proposés (dans la limite de 80 % du cache). Les candidats du Microsoft Update Catalog, résolus à l'installation, n'y
 figurent pas.
 
 ### Compatibilité
