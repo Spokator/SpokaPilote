@@ -1,5 +1,44 @@
 # Journal des versions
 
+## 4.2.0 — 30/11/2026
+
+Angles morts des très grands parcs, trouvés lors d'une revue de conception : cette version les ferme.
+
+**Cohabitation avec la gestion existante de l'entreprise**
+- SpokaPilote **détecte** Intune, WSUS, Configuration Manager, les stratégies de groupe « ne pas inclure les pilotes dans
+  Windows Update », la source des pilotes (WSUS ou Windows Update) et les **restrictions d'installation de
+  périphériques**, et les **respecte par défaut** : un pilote exclu ou bloqué par ces outils est affiché « bloqué par la
+  gestion de l'entreprise » avec la raison, jamais installé. Réglage `RespectManagedDriverPolicy` (ou
+  `respectManagedDriverPolicy` dans la politique) pour décider autrement. Tableau complet : [docs/POLITIQUE.md](docs/POLITIQUE.md).
+- **Correction** : `WindowsUpdateBypassWsus` (actif par défaut) faisait chercher les pilotes chez Microsoft en
+  contournant le serveur WSUS de l'entreprise et ses validations ; il n'a plus d'effet quand l'entreprise fait passer
+  les pilotes par WSUS. Une source WSUS injoignable est désormais signalée au lieu de passer pour « rien à installer ».
+
+**Mises à jour de SpokaPilote sur un grand parc**
+- GitHub limite à 60 interrogations par heure et par adresse IP : derrière une même connexion, quelques centaines de
+  postes suffisent à bloquer les mises à jour. Désormais : un poste à jour ne consomme plus rien ; la **console relaie**
+  les nouvelles versions (`GET /api/updates/…`) et les installeurs ; source interne possible (`UpdateSource` = un
+  partage avec `SHA256SUMS`) ; vérifications étalées dans le temps. La confiance reste indépendante de la console :
+  l'empreinte qui autorise l'installation vient de GitHub, du partage interne choisi par l'administrateur ou de la
+  signature de l'éditeur. `spokapilote self-update --check` renvoie le code **10** quand une mise à jour est disponible.
+
+**Dell : catalogues par modèle**
+- Dell ne met plus à jour son catalogue global `CatalogPC.cab` depuis juin 2026 : SpokaPilote passe par l'index signé
+  `CatalogIndexPC.cab` et le **catalogue à jour de chaque modèle** (empreinte vérifiée par l'index, signature Dell),
+  l'ancien catalogue ne servant plus qu'en dernier recours.
+
+**Terrain et exploitation**
+- **Export de diagnostic** (Outils → *Exporter un diagnostic*, ou `spokapilote diagnostic --anonymize`) : système,
+  journaux, dernier rapport, historique, état des tâches, sorties de pnputil, stratégies de pilotes ; jamais de jeton ;
+  anonymisation des noms, comptes, adresses et numéros de série. Fiche de [recette terrain](docs/RECETTE-TERRAIN.md).
+- **Veille hebdomadaire des catalogues** (GitHub Actions) : Dell, HP, Lenovo, Microsoft Update Catalog, NVIDIA,
+  Surface sont téléchargés et vérifiés chaque semaine ; un changement de format ouvre automatiquement un ticket.
+- **RGPD** : [docs/DONNEES-ET-RGPD.md](docs/DONNEES-ET-RGPD.md) pour le délégué à la protection des données (données
+  traitées, destinataires, conservation, droits, limites).
+- **Signature du code prête** : Azure Artifact Signing, SignPath (open source) ou certificat ; `-RequireSignature` pour
+  refuser une publication non signée ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
+- Intégration continue réparée (un test échouait seulement en administrateur) ; la publication attend son verdict.
+
 ## 4.1.0 — 28/11/2026
 
 Interface plus claire, relue page par page avec les yeux d'un nouvel utilisateur.
