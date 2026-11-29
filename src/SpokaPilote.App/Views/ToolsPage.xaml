@@ -115,6 +115,31 @@
                 </DockPanel>
             </Border>
 
+            <!-- Diagnostic à transmettre (support, chef de projet) : une archive, lecture seule. -->
+            <Border x:Name="DiagnosticCard" Style="{StaticResource Card}" Margin="0,12,0,0">
+                <DockPanel>
+                    <app:Glyph DockPanel.Dock="Left" Style="{StaticResource ToolGlyph}" Text="&#xF012;" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Exporter un diagnostic" />
+                        <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,10"
+                                   Text="Une archive .zip à envoyer au support quand quelque chose ne va pas : état du poste, configuration, journaux, dernier rapport, pilotes installés et périphériques en erreur. Rien n'est modifié sur le poste, et le jeton de la console n'est jamais inclus." />
+                        <CheckBox IsChecked="{Binding DiagnosticAnonymize}" Margin="0,0,0,10"
+                                  AutomationProperties.Name="Anonymiser : remplacer le nom du poste, les comptes, les numéros de série, les adresses et les serveurs"
+                                  ToolTip="Remplacés par des pseudonymes (POSTE-1, UTILISATEUR-1, IP-2...) dans tous les fichiers de l'archive">
+                            <TextBlock TextWrapping="Wrap" Text="Anonymiser : remplacer le nom du poste, les comptes, les numéros de série, les adresses et les serveurs" />
+                        </CheckBox>
+                        <WrapPanel>
+                            <Button Content="Exporter un diagnostic..." Command="{Binding ExportDiagnosticCommand}" Margin="0,0,8,0" />
+                            <Button Content="Ouvrir le dossier" Command="{Binding OpenDiagnosticFolderCommand}"
+                                    Visibility="{Binding HasDiagnostic, Converter={StaticResource VisibleWhen}}"
+                                    AutomationProperties.Name="Ouvrir le dossier du diagnostic" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource ToolResult}" Text="{Binding DiagnosticResult, Mode=OneWay}"
+                                   Visibility="{Binding DiagnosticResult, Converter={StaticResource VisibleWhen}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- ==================================================== POUR LE PARC -->
             <TextBlock Style="{StaticResource SectionTitle}" Text="Pour le parc (avancé)" />
             <TextBlock Style="{StaticResource SectionIntro}"
