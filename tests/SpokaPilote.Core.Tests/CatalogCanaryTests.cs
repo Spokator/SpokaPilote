@@ -62,11 +62,112 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
 
     // ------------------------------------------------------------------ Dell
 
+    /// <summary>Modèles répandus que l'index doit lister : Latitude 7440, Latitude 5440, Latitude 5430, Precision 3581, Latitude 7455 (ARM64).</summary>
+    private static readonly string[] DellSystems = ["0C0C", "0C00", "0B05", "0C07", "0C85"];
+    /// <summary>Catalogues de modèles téléchargés : un x64 (Latitude 7440) et un ARM64 (Latitude 7455, Snapdragon).</summary>
+    private static readonly (string SystemId, string Architecture)[] DellModelSamples = [("0C0C", "amd64"), ("0C85", "arm64")];
+
     [CanaryFact]
-    public async Task Dell_CatalogPC_is_signed_by_Dell_and_lists_drivers_and_BIOS_with_valid_commands()
+    public async Task Dell_CatalogIndexPC_is_fresh_signed_by_Dell_and_lists_the_model_catalogs()
     {
-        var cab = await samples.FileAsync("dell/CatalogPC.cab", "https://downloads.dell.com/catalog/CatalogPC.cab");
-        var stale = CheckSignedCatalog(cab, "https://downloads.dell.com/catalog/CatalogPC.cab", DellOrganization);
+        var cab = await samples.FileAsync("dell/CatalogIndexPC.cab", DellCatalogIndex.Url);
+        // L'index est régénéré chaque jour : au-delà de 30 jours, une copie de la console serait refusée (CatalogFreshness).
+        var stale = CheckSignedCatalog(cab, DellCatalogIndex.Url, DellOrganization, Online.CatalogFreshness.MaxAge);
+        var xml = await samples.ExtractSingleAsync(cab);
+
+        // Même contenu lu par la console (CabinetReader, sans expand.exe) que par le poste (expand.exe).
+        Assert.Equal(await File.ReadAllBytesAsync(xml), CabinetReader.ExtractSingleFile(await File.ReadAllBytesAsync(cab), DellCatalogIndex.MaxIndexBytes));
+
+        int groups = 0, inventory = 0;
+        string? version;
+        using (var reader = XmlReader.Create(xml, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, IgnoreWhitespace = true }))
+        {
+            reader.MoveToContent();
+            Assert.Equal("ManifestIndex", reader.LocalName);
+            Assert.Equal("openmanage/cm/dm", reader.NamespaceURI);
+            version = $"{reader.GetAttribute("version")} du {reader.GetAttribute("creationDateTime")}";
+            while (reader.Read())
+                if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "GroupManifest") groups++;
+                else if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "InventoryComponent") inventory++;
+        }
+        var entries = DellCatalogIndex.Read(xml).ToList();
+        var models = DellCatalogIndex.LatestByModel(entries);
+        output.WriteLine($"Dell CatalogIndexPC {version} : {groups} groupes, {inventory} InventoryComponent, {entries.Count} entrées valides, " +
+                         $"{models.Count} systèmes ; plus récente : {models.Values.Max(m => m.Version)}");
+        Assert.True(groups >= 1000, $"Dell : seulement {groups} GroupManifest dans CatalogIndexPC.");
+        AssertRatio(models.Count, groups, 0.98, "Dell : groupes de l'index sans systemID, chemin .cab relatif ou SHA-256");
+        var missing = DellSystems.Where(s => !models.ContainsKey(s)).ToList();
+        Assert.True(missing.Count == 0, $"Dell : systèmes absents de l'index : {string.Join(", ", missing)}.");
+        Assert.All(DellSystems, s => Assert.EndsWith($"_{s}.cab", models[s].Path, StringComparison.OrdinalIgnoreCase));
+        Assert.True(stale is null, $"{stale} Index : version {version}.");
+    }
+
+    [CanaryFact]
+    public async Task Dell_model_catalogs_match_the_index_are_signed_by_Dell_and_list_drivers_and_BIOS()
+    {
+        var index = await samples.ExtractSingleAsync(await samples.FileAsync("dell/CatalogIndexPC.cab", DellCatalogIndex.Url));
+        var entries = DellCatalogIndex.Read(index).ToList();
+        foreach (var (systemId, architecture) in DellModelSamples)
+        {
+            var entry = DellCatalogIndex.Find(entries, systemId);
+            Assert.True(entry is not null, $"Dell : système {systemId} absent de l'index.");
+            var cab = await samples.FileAsync($"dell/modeles/{Path.GetFileName(entry.Path)}", entry.Url.ToString());
+            var sha = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(cab)));
+            Assert.True(sha == entry.Sha256, $"Dell {systemId} : SHA-256 du catalogue ({sha}) différent de celui de l'index ({entry.Sha256}).");
+            var stale = CheckSignedCatalog(cab, entry.Url.ToString(), DellOrganization);
+            Assert.Null(DellModelCatalogs.DefaultCheckSignature(cab, entry.Url));
+            var xml = await samples.ExtractSingleAsync(cab);
+
+            int drivers = 0, bios = 0, firmware = 0, withSha = 0, withDevices = 0, total = 0;
+            var refused = new List<string>();
+            string? manifest;
+            using (var reader = XmlReader.Create(xml, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, IgnoreWhitespace = true }))
+            {
+                reader.MoveToContent();
+                Assert.Equal("Manifest", reader.LocalName);
+                manifest = $"{reader.GetAttribute("version")} du {reader.GetAttribute("dateTime")}";
+                while (!reader.EOF)
+                {
+                    if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "SoftwareComponent") { reader.Read(); continue; }
+                    if (XNode.ReadFrom(reader) is not XElement el) continue;
+                    XName N(string n) => el.Name.Namespace + n;
+                    var type = el.Element(N("ComponentType"))?.Attribute("value")?.Value;
+                    if (type is not ("DRVR" or "BIOS" or "FRMW")) continue;
+                    total++;
+                    if (type == "DRVR") drivers++; else if (type == "BIOS") bios++; else firmware++;
+                    var hash = el.Element(N("Cryptography"))?.Elements(N("Hash")).FirstOrDefault(h => h.Attribute("algorithm")?.Value == "SHA256")?.Value;
+                    if (hash is { Length: 64 } && el.Attribute("path") is not null && el.Attribute("vendorVersion") is not null) withSha++;
+                    if (type == "DRVR" && el.Element(N("SupportedDCHDevices"))?.Descendants().Any(d => d.Name.LocalName is "PCIInfo" or "Generic") == true) withDevices++;
+                    var file = Path.GetFileName(el.Attribute("path")?.Value ?? "");
+                    if (VendorCommand.Validate("\"%FILE%\" /s /l=\"%PACKAGEPATH%\\dup.log\"", file) is { } problem) refused.Add($"{file} ({problem})");
+                }
+            }
+            var context = Context("Dell Inc.", model: entry.Name ?? "Dell", sku: systemId, baseBoard: null, firmware: true, architecture: architecture);
+            var candidates = DellSource.Parse(xml, context);
+            output.WriteLine($"Dell {systemId} ({entry.Name}) catalogue {manifest} : {drivers} pilotes ({withDevices} avec identifiants matériels), " +
+                             $"{bios} BIOS, {firmware} firmwares ; {withSha}/{total} avec SHA-256 ; BIOS le plus récent : {context.Bios?.LatestVersion} " +
+                             $"({context.Bios?.LatestDate:yyyy-MM-dd}) ; {candidates.Count} candidat(s) sans matériel ; {refused.Count} refusé(s) : {string.Join(", ", refused.Take(5))}");
+            Assert.True(drivers >= 15, $"Dell {systemId} : seulement {drivers} pilotes (DRVR).");
+            Assert.True(bios >= 1, $"Dell {systemId} : aucun BIOS.");
+            AssertRatio(withSha, total, 0.98, $"Dell {systemId} : composants sans path / vendorVersion / SHA-256");
+            AssertRatio(withDevices, drivers, 0.90, $"Dell {systemId} : pilotes sans identifiant matériel (SupportedDCHDevices)");
+            AssertRatio(total - refused.Count, total, 0.99, $"Dell {systemId} : paquets refusés par VendorCommand ({string.Join(", ", refused.Take(10))})");
+            Assert.NotEmpty(context.BiosEntries);
+            Assert.NotNull(context.Bios?.LatestVersion);
+            Assert.All(context.BiosEntries, b => Assert.StartsWith("https://downloads.dell.com/", b.DownloadUrl));
+            Assert.True(stale is null, $"{stale} Catalogue : version {manifest}.");
+        }
+    }
+
+    /// <summary>
+    /// Ancien catalogue général, gardé en REPLI (modèle absent de l'index, index indisponible) : il doit rester lisible,
+    /// mais Dell ne le régénère plus depuis juin 2026 (version 26.06.12) ; sa vieillesse est signalée sans échec.
+    /// </summary>
+    [CanaryFact]
+    public async Task Dell_CatalogPC_fallback_is_signed_by_Dell_and_lists_drivers_and_BIOS_with_valid_commands()
+    {
+        var cab = await samples.FileAsync("dell/CatalogPC.cab", DellCatalogIndex.LegacyCatalogUrl);
+        var stale = CheckSignedCatalog(cab, DellCatalogIndex.LegacyCatalogUrl, DellOrganization);
         var xml = await samples.ExtractSingleAsync(cab);
 
         var drivers = 0; var bios = 0; var firmware = 0; var complete = 0;
@@ -112,8 +213,12 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
         output.WriteLine($"Dell : système {sku} → {context.BiosEntries.Count} entrée(s) BIOS.");
         Assert.NotEmpty(context.BiosEntries);
         Assert.All(context.BiosEntries, b => Assert.StartsWith("https://downloads.dell.com/", b.DownloadUrl));
-        Assert.True(stale is null, $"{stale} Manifest : version {manifest}.");
+        // Repli seulement : vieillesse signalée (résumé de la veille), sans échec.
+        if (stale is not null) output.WriteLine($"{Warning} {stale} Manifest : version {manifest} (repli seulement : les postes lisent CatalogIndexPC.cab).");
     }
+
+    /// <summary>Préfixe d'une remarque non bloquante, reprise dans le résumé par scripts\catalog-canary.ps1.</summary>
+    public const string Warning = "AVERTISSEMENT :";
 
     [CanaryFact]
     public async Task Dell_DriverPackCatalog_is_signed_by_Dell_and_lists_hashed_packs()
@@ -345,8 +450,9 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
 
     // ------------------------------------------------------------------ outils
 
-    private string? CheckSignedCatalog(string path, string url, string organization)
+    private string? CheckSignedCatalog(string path, string url, string organization, TimeSpan? maxAge = null)
     {
+        var limit = maxAge ?? MaxCatalogAge;
         var sig = SignatureVerifier.Verify(path);
         var signedAt = SignatureVerifier.GetSigningTime(path);
         output.WriteLine($"{Path.GetFileName(path)} : {sig} ; signé le {signedAt:O}");
@@ -358,8 +464,8 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
         Assert.True(signedAt is not null, $"{Path.GetFileName(path)} : aucune date de signature (horodatage absent).");
         Assert.True(signedAt <= DateTimeOffset.UtcNow.AddDays(1), $"{Path.GetFileName(path)} : signé dans le futur ({signedAt:O}).");
         // Fraîcheur vérifiée en dernier par chaque test (Assert.Null(stale)) : le reste du contenu est contrôlé quand même.
-        return signedAt >= DateTimeOffset.UtcNow - MaxCatalogAge ? null :
-            $"{Path.GetFileName(path)} : signé le {signedAt:yyyy-MM-dd}, il y a plus de {MaxCatalogAge.TotalDays:0} jours " +
+        return signedAt >= DateTimeOffset.UtcNow - limit ? null :
+            $"{Path.GetFileName(path)} : signé le {signedAt:yyyy-MM-dd}, il y a plus de {limit.TotalDays:0} jours " +
             "(l'éditeur ne régénère plus ce catalogue à cette adresse ?).";
     }
 
@@ -386,7 +492,8 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
         Assert.True(ratio >= minimum, $"{what} : {total - good} sur {total} ({(1 - ratio) * 100:0.#} %, tolérance {(1 - minimum) * 100:0.#} %).");
     }
 
-    private static ScanContext Context(string manufacturer, string model, string? sku, string? baseBoard, bool firmware = false) => new()
+    private static ScanContext Context(string manufacturer, string model, string? sku, string? baseBoard, bool firmware = false,
+        string architecture = "amd64") => new()
     {
         System = new SystemInfo
         {
@@ -396,7 +503,7 @@ public sealed class CatalogCanaryTests(CatalogCanaryTests.Samples samples, ITest
             BaseBoardProduct = baseBoard,
             OsVersion = new Version(10, 0, 26100),
             OsDisplayVersion = "24H2",
-            Architecture = "amd64",
+            Architecture = architecture,
         },
         Devices = [],
         Settings = new Settings { IncludeBiosAndFirmware = firmware },
