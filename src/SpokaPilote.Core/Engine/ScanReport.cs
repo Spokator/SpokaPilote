@@ -25,6 +25,8 @@ public sealed class ReportCandidate
     public string? InfoUrl { get; set; }
     /// <summary>Motif de blocage par la politique de pilotes (null = autorisé).</summary>
     public string? BlockedReason { get; set; }
+    /// <summary>true : bloqué par la gestion des pilotes de l'entreprise (Intune, WSUS, GPO), pas par la politique ; absent sinon.</summary>
+    public bool? BlockedByManagement { get; set; }
     /// <summary>Identité stable d'une proposition sans numéro de version lisible (diffusion par anneaux, voir DriverIdentity.ItemKey), sinon null.</summary>
     public string? ItemId { get; set; }
 }
@@ -89,6 +91,12 @@ public sealed class ScanReport
     /// components: [ ... ], notes: [ ... ] }.
     /// </summary>
     public FirmwareStatus? Firmware { get; set; }
+    /// <summary>
+    /// Gestion des pilotes par l'entreprise (facultatif, absent des rapports antérieurs à 4.2) : { mode (None, Wsus,
+    /// WindowsUpdateExcluded, Mdm), respect, summary, managers, windowsUpdateDriversExcluded, wsusServer, driverUpdateSource,
+    /// mdmProvider, configMgrClient, deviceInstallRestrictions, suppressedCandidates, restrictedDevices, messages... }.
+    /// </summary>
+    public Inventory.ManagedDriverPolicy? ManagedDriverPolicy { get; set; }
     public List<ReportOutcome>? Installation { get; set; }
     public List<DeviceInfo> Devices { get; set; } = new();
 
@@ -122,6 +130,7 @@ public sealed class ScanReport
         Devices = scan.Devices,
         Health = scan.Health,
         Firmware = scan.Firmware,
+        ManagedDriverPolicy = scan.ManagedPolicy,
         Candidates = scan.Candidates.Select(c => new ReportCandidate
         {
             Title = c.Title,
@@ -137,6 +146,7 @@ public sealed class ScanReport
             DownloadUrl = c.DownloadUrl,
             InfoUrl = c.InfoUrl,
             BlockedReason = c.BlockedReason,
+            BlockedByManagement = c.BlockedByManagement ? true : null,
             ItemId = DriverIdentity.IsTrackable(c) ? DriverIdentity.ItemKey(c) : null, // lien informatif : jamais installé, pas suivi
         }).ToList(),
         Policy = scan.Policy is not { } p ? null : new ReportPolicy
@@ -151,7 +161,7 @@ public sealed class ScanReport
             RolloutHeldCandidates = scan.Candidates.Count(c => c.HeldByRollout),
             ReferenceVersion = p.Reference?.Version,
             ReferenceRules = p.ReferenceRuleCount,
-            BlockedCandidates = scan.Candidates.Count(c => c.BlockedReason is not null),
+            BlockedCandidates = scan.Candidates.Count(c => c.BlockedReason is not null && !c.BlockedByManagement),
             HiddenCandidates = scan.PolicyDecisions.Where(d => d.Decision.Verdict == PolicyVerdict.Hidden)
                 .Select(d => $"{d.Candidate.Title} {d.Candidate.Version} — {d.Decision.Reason}".Trim()).ToList(),
             Messages = p.Messages.ToList(),

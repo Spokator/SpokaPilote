@@ -63,6 +63,8 @@ public static class ReportWriter
             Card("Politique de pilotes", policy.Organization is null
                 ? "Aucune (liste de référence seule)"
                 : $"{policy.Organization.Name ?? "sans nom"}{(policy.Organization.Version is null ? "" : " v" + policy.Organization.Version)}{(policy.FromCache ? " (cache)" : "")}");
+        if (scan.ManagedPolicy is { } managedCard)
+            Card("Gestion des pilotes", ManagedLabel(managedCard));
         sb.Append("</div>");
 
         if (scan.Health is { } health)
@@ -102,6 +104,21 @@ public static class ReportWriter
             }
         }
 
+        if (scan.ManagedPolicy is { IsManaged: true } managed)
+        {
+            // Cohabitation avec Intune, WSUS et les stratégies de groupe : ce que l'organisation gère déjà, et ce que SpokaPilote en fait.
+            sb.Append($"<h2>Gestion des pilotes par l'entreprise</h2><div class=\"card\"><p><b>{E(managed.Summary)}</b></p>");
+            var facts = new List<string>();
+            if (managed.Managers.Count > 0) facts.Add($"Outils détectés : {string.Join(", ", managed.Managers)}");
+            if (managed.WsusConfigured) facts.Add($"WSUS : {managed.WsusServer} · pilotes : {(managed.DriversRoutedToWsus ? "par WSUS" : "Windows Update")} ({managed.DriverUpdateSourceOrigin})");
+            if (managed.WindowsUpdateDriversExcluded) facts.Add($"Pilotes exclus de Windows Update ({managed.ExclusionSource})");
+            if (managed.SuppressedCandidates > 0) facts.Add($"{managed.SuppressedCandidates} pilote(s) laissé(s) à la gestion de l'entreprise (jamais installés par SpokaPilote)");
+            if (managed.RestrictedDevices > 0) facts.Add($"{managed.RestrictedDevices} périphérique(s) en erreur refusé(s) par les restrictions d'installation");
+            if (facts.Count > 0) sb.Append("<ul>" + string.Concat(facts.Select(f => $"<li>{E(f)}</li>")) + "</ul>");
+            foreach (var m in managed.Messages) sb.Append($"<p class=\"muted\">{E(m)}</p>");
+            sb.Append("</div>");
+        }
+
         if (scan.SourceErrors.Count > 0)
         {
             sb.Append("<h2 class=\"warn\">Sources indisponibles</h2><ul>");
@@ -126,7 +143,7 @@ public static class ReportWriter
         {
             sb.Append("<div class=\"scroll\"><table><tr><th>Type</th><th>Pilote</th><th>Version</th><th>Source</th><th>Périphérique(s)</th></tr>");
             foreach (var c in scan.Candidates)
-                sb.Append($"<tr><td>{E(c.KindLabel)}</td><td>{E(c.Title)}{(c.BlockedReason is null ? "" : $"<br><span class=\"bad\">{(c.HeldByRollout ? "⏳ Retenu par la diffusion par anneaux" : "⛔ Bloqué par la politique")} : {E(c.BlockedReason)}</span>")}</td><td>{E(c.Version)}</td><td>{E(c.SourceLabel)}</td><td>{E(string.Join(", ", c.TargetDeviceNames.Distinct()))}</td></tr>");
+                sb.Append($"<tr><td>{E(c.KindLabel)}</td><td>{E(c.Title)}{(c.BlockedReason is null ? "" : $"<br><span class=\"bad\">{(c.HeldByRollout ? "⏳ Retenu par la diffusion par anneaux" : c.BlockedByManagement ? "⛔ Bloqué par la gestion de l'entreprise" : "⛔ Bloqué par la politique")} : {E(c.BlockedReason)}</span>")}</td><td>{E(c.Version)}</td><td>{E(c.SourceLabel)}</td><td>{E(string.Join(", ", c.TargetDeviceNames.Distinct()))}</td></tr>");
             sb.Append("</table></div>");
         }
 
@@ -147,6 +164,22 @@ public static class ReportWriter
         }
         sb.Append("</table></div><p class=\"muted\">Généré par SpokaPilote.</p></main></body></html>");
         return sb.ToString();
+    }
+
+    /// <summary>Libellé court de la gestion des pilotes (carte du rapport, ligne de commande).</summary>
+    public static string ManagedLabel(Inventory.ManagedDriverPolicy m)
+    {
+        var mode = m.Mode switch
+        {
+            Inventory.ManagedDriverMode.Mdm => $"{m.MdmLabel} (analyse seule)",
+            Inventory.ManagedDriverMode.WindowsUpdateExcluded => $"pilotes Windows Update exclus ({m.ExclusionSource})",
+            Inventory.ManagedDriverMode.Wsus => "WSUS",
+            _ => null,
+        };
+        var parts = new List<string>();
+        if (mode is not null) parts.Add(mode + (m.Respect ? "" : " — non respectée"));
+        if (m.DeviceInstallRestrictions?.IsActive == true) parts.Add("restrictions d'installation");
+        return parts.Count == 0 ? "Aucune détectée" : string.Join(" + ", parts);
     }
 
     /// <summary>Carte « BIOS et firmwares » : état du BIOS, firmwares d'accessoires détectés (information seulement).</summary>

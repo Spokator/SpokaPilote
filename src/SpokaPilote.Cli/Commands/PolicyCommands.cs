@@ -171,6 +171,8 @@ internal static partial class Program
         WriteLine($"    pilotes optionnels      : {(s.AllowOptional ? "autorisés" : "interdits")}", ConsoleColor.Gray);
         WriteLine($"    pilotes manquants seuls : {(s.OnlyMissingDrivers ? "oui" : "non")}", ConsoleColor.Gray);
         WriteLine($"    recul minimal           : {(s.MinimumDriverAgeDays > 0 ? $"{s.MinimumDriverAgeDays} jour(s)" : "aucun")}", ConsoleColor.Gray);
+        if (s.RespectManagedDriverPolicy is { } respect)
+            WriteLine($"    gestion de l'entreprise : {(respect ? "respectée (Intune, WSUS, GPO)" : "signalée seulement (respectManagedDriverPolicy = false)")}", ConsoleColor.Gray);
     }
 
     private static void PrintRules(IReadOnlyList<PolicyRule> rules)
@@ -272,6 +274,7 @@ internal static partial class Program
         WriteLine($"Sources   : {string.Join(", ", scan.SourcesUsed)}", ConsoleColor.White);
         foreach (var (src, err) in scan.SourceErrors) WriteLine($"  ⚠ {src} indisponible : {err}", ConsoleColor.Yellow);
         PrintPolicySummary(scan.Policy);
+        PrintManagedPolicy(scan.ManagedPolicy);
         if (scan.Policy is { } policy)
         {
             var skipped = Enum.GetValues<DriverSourceKind>().Where(k => !policy.Effective.AllowsSource(k)).ToList();
@@ -312,7 +315,9 @@ internal static partial class Program
         foreach (var d in blocked)
         {
             WriteLine($"  ⛔ {Line(d)}", ConsoleColor.Red);
-            WriteLine($"      {(d.Decision.Verdict == PolicyVerdict.Hidden ? "masqué" : "bloqué")} par la politique : {d.Decision.Reason}", ConsoleColor.DarkYellow);
+            WriteLine(d.Decision.IsManagedBlock
+                ? $"      bloqué par la gestion de l'entreprise : {d.Decision.Reason}"
+                : $"      {(d.Decision.Verdict == PolicyVerdict.Hidden ? "masqué" : "bloqué")} par la politique : {d.Decision.Reason}", ConsoleColor.DarkYellow);
         }
         WriteLine($"\nAutorisés explicitement ({explicitAllow.Count}) :", ConsoleColor.White);
         foreach (var d in explicitAllow)

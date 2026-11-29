@@ -223,6 +223,7 @@ internal static partial class Program
         WriteLine($"Sources   : {string.Join(", ", scan.SourcesUsed)} ({scan.Duration.TotalSeconds:0} s)", ConsoleColor.White);
         foreach (var (src, err) in scan.SourceErrors) WriteLine($"  ⚠ {src} indisponible : {err}", ConsoleColor.Yellow);
         PrintPolicySummary(scan.Policy);
+        PrintManagedPolicy(scan.ManagedPolicy); // Intune, WSUS, GPO (Commands/ManagedPolicyOutput.cs)
 
         var problems = scan.ProblemDevices.ToList();
         WriteLine($"\nPériphériques : {scan.Devices.Count(d => d.IsPresent)} détectés, {problems.Count} en erreur", problems.Count > 0 ? ConsoleColor.Yellow : ConsoleColor.Green);
@@ -256,6 +257,11 @@ internal static partial class Program
                         WriteLine($"    ⏳ {c.Title} {c.Version} [{c.SourceLabel}]{devices}", ConsoleColor.DarkGray);
                         WriteLine($"       retenu par la diffusion par anneaux : {c.BlockedReason}", ConsoleColor.DarkYellow);
                     }
+                    else if (c.BlockedByManagement)
+                    {
+                        WriteLine($"    ⛔ {c.Title} {c.Version} [{c.SourceLabel}]{devices}", ConsoleColor.DarkGray);
+                        WriteLine($"       bloqué par la gestion de l'entreprise : {c.BlockedReason}", ConsoleColor.DarkCyan);
+                    }
                     else
                     {
                         WriteLine($"    ⛔ {c.Title} {c.Version} [{c.SourceLabel}]{devices}", ConsoleColor.DarkGray);
@@ -264,8 +270,10 @@ internal static partial class Program
                 }
             }
             var held = scan.Candidates.Count(c => c.HeldByRollout);
-            var blocked = scan.Candidates.Count(c => c.BlockedReason is not null) - held;
+            var managed = scan.Candidates.Count(c => c.BlockedByManagement);
+            var blocked = scan.Candidates.Count(c => c.BlockedReason is not null) - held - managed;
             if (blocked > 0) WriteLine($"  {blocked} pilote(s) bloqué(s) par la politique : jamais installé(s).", ConsoleColor.DarkYellow);
+            if (managed > 0) WriteLine($"  {managed} pilote(s) laissé(s) à la gestion de l'entreprise (Intune, WSUS, GPO) : jamais installé(s) par SpokaPilote.", ConsoleColor.DarkCyan);
             if (held > 0) WriteLine($"  {held} pilote(s) retenu(s) par la diffusion par anneaux : installé(s) quand l'anneau du poste y aura droit.", ConsoleColor.DarkYellow);
         }
         var hidden = scan.PolicyDecisions.Count(d => d.Decision.Verdict == Core.Policy.PolicyVerdict.Hidden);
