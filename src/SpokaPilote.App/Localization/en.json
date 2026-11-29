@@ -686,6 +686,8 @@
 
   // ---------------------------------------------------------------- Gestion des pilotes par l'entreprise (Intune, WSUS, GPO)
   "⛔ Bloqué par la gestion de l'entreprise": "⛔ Blocked by company management",
+  "Rien à installer par SpokaPilote : 1 pilote est laissé à la gestion de l'entreprise.": "Nothing for SpokaPilote to install: 1 driver is left to company management.",
+  "Rien à installer par SpokaPilote : {0} pilotes sont laissés à la gestion de l'entreprise.": "Nothing for SpokaPilote to install: {0} drivers are left to company management.",
   "Gestion des pilotes par l'entreprise": "Company driver management",
   "Gestion des pilotes détectée sur ce poste": "Driver management detected on this PC",
   "Gestion des pilotes par l'entreprise détectée ({0}), mais non respectée (réglage désactivé) : SpokaPilote installe quand même.": "Company driver management detected ({0}), but not respected (setting turned off): SpokaPilote installs anyway.",

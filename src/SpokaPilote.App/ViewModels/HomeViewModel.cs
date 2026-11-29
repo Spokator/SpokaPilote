@@ -255,6 +255,12 @@ public sealed class HomeViewModel : ObservableObject
             var unresolved = Scan.UnresolvedDevices.Count();
             if (missing == 0 && updates == 0)
             {
+                // Pilotes trouvés mais laissés à Intune / WSUS / une GPO : ne pas dire « tout est en ordre ».
+                var managed = Scan.Candidates.Count(c => c.BlockedByManagement && c.Kind is CandidateKind.MissingDriver or CandidateKind.Update);
+                if (managed > 0)
+                    return managed == 1
+                        ? Loc.T("Rien à installer par SpokaPilote : 1 pilote est laissé à la gestion de l'entreprise.")
+                        : Loc.F("Rien à installer par SpokaPilote : {0} pilotes sont laissés à la gestion de l'entreprise.", managed);
                 return unresolved == 0
                     ? Loc.T("Tout est en ordre : aucun pilote manquant.")
                     : Loc.F("Aucun pilote à installer, mais {0} périphérique(s) en erreur sans solution automatique.", unresolved);
