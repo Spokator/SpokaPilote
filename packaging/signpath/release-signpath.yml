@@ -1,0 +1,121 @@
+# EXEMPLE INACTIF — publication d'une version signée par SignPath (https://signpath.io ; offre gratuite de la
+# SignPath Foundation pour les logiciels libres). Ce fichier n'est PAS dans .github/workflows : GitHub ne l'exécute pas.
+#
+# Pour l'activer (voir docs/SIGNATURE.md, « SignPath ») :
+#   1. projet SignPath créé et relié au « Trusted Build System GitHub.com », application GitHub SignPath installée ;
+#   2. deux configurations d'artefact importées dans le projet : packaging/signpath/programmes.xml (slug « programmes »)
+#      et packaging/signpath/installeurs.xml (slug « installeurs ») ;
+#   3. secret du dépôt SIGNPATH_API_TOKEN (utilisateur « submitter ») ; variables du dépôt SIGNPATH_ORGANIZATION_ID,
+#      SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG (ex. « release-signing ») ;
+#   4. copie de ce fichier dans .github/workflows/release-signpath.yml.
+# Tant que la variable SIGNPATH_ORGANIZATION_ID n'existe pas, le job est ignoré (aucun échec).
+#
+# Déroulé : tests → programmes publiés sans signature → SignPath signe les .exe/.dll de SpokaPilote (approbation
+# manuelle dans SignPath) → installeurs et archives portables construits avec ces fichiers signés → SignPath signe les
+# installeurs (seconde approbation) → scripts/release.ps1 -SkipBuild -RequireSignature publie la Release.
+# Limite : le désinstalleur (unins000.exe), produit par Inno Setup pendant la compilation, n'est pas signé.
+name: Release signée (SignPath)
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Publier en brouillon"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # Release et manifestes winget
+  actions: read   # lecture des artefacts par SignPath et attente de l'intégration continue
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-latest # SignPath Foundation : agents hébergés par GitHub obligatoires
+    timeout-minutes: 330 # 6 h au plus sur un agent GitHub
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dossier de données isolé (jamais %ProgramData%\SpokaPilote)
+        shell: pwsh
+        run: Add-Content $env:GITHUB_ENV "SPOKAPILOTE_HOME=$env:RUNNER_TEMP\spokapilote"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test SpokaPilote.sln -c Release
+
+      - name: Programmes (non signés)
+        shell: pwsh
+        run: |
+          ./scripts/publish.ps1 -Arch x64 -SkipTests
+          ./scripts/publish.ps1 -Arch arm64 -SkipTests
+
+      - name: Programmes à signer
+        id: app
+        uses: actions/upload-artifact@v7
+        with:
+          name: programmes-non-signes
+          path: |
+            dist/app-x64
+            dist/app-arm64
+          retention-days: 1
+
+      - name: Signature des programmes (SignPath)
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: programmes
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200 # approbation manuelle : 2 h au plus
+          output-artifact-directory: dist # remplace dist/app-x64 et dist/app-arm64 par les fichiers signés
+
+      - name: Installeurs et archives portables (programmes signés repris tels quels)
+        shell: pwsh
+        run: ./scripts/build-installer.ps1 -SkipTests -SkipPublish -RequireSignature
+
+      - name: Installeurs à signer
+        id: setup
+        uses: actions/upload-artifact@v7
+        with:
+          name: installeurs-non-signes
+          path: |
+            dist/SpokaPilote-Setup-*.exe
+            dist/SpokaPilote-Installer-*-arm64.exe
+          retention-days: 1
+
+      - name: Signature des installeurs (SignPath)
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installeurs
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: dist
+
+      - name: Vérification des signatures
+        shell: pwsh
+        run: ./scripts/signing-check.ps1 -Path dist/SpokaPilote-Setup-*.exe, dist/SpokaPilote-Installer-*-arm64.exe, dist/app-x64/SpokaPilote*.exe
+
+      - name: Release GitHub
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./scripts/release.ps1 -SkipBuild -RequireSignature -Draft:$${{ inputs.draft }}

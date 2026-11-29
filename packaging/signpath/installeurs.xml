@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuration d'artefact SignPath « installeurs » (packaging/signpath/release-signpath.yml) : les deux installeurs
+     Inno Setup construits par scripts/build-installer.ps1 -SkipPublish. Leurs noms ne changent pas : la mise à jour
+     automatique des postes continue de fonctionner (elle vérifie le SHA-256 publié par GitHub, calculé après signature). -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="SpokaPilote-Setup-*.exe">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="SpokaPilote-Installer-*-arm64.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

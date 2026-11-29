@@ -6,12 +6,22 @@
 #   (b) fichier PFX                     SPOKAPILOTE_SIGN_PFX             = chemin du .pfx
 #                                       SPOKAPILOTE_SIGN_PFX_PASSWORD    = mot de passe du .pfx
 #   (c) Azure Artifact Signing          SPOKAPILOTE_SIGN_AZURE_METADATA  = chemin du metadata.json
-#       (ex-« Trusted Signing »)        SPOKAPILOTE_SIGN_AZURE_DLIB      = (facultatif) chemin de Azure.CodeSigning.Dlib.dll
+#       (ex-« Trusted Signing »)        ou, sans fichier (intégration continue), les trois variables :
+#                                       SPOKAPILOTE_SIGN_AZURE_ENDPOINT  = URI du compte (ex. https://weu.codesigning.azure.net)
+#                                       SPOKAPILOTE_SIGN_AZURE_ACCOUNT   = nom du compte Artifact Signing
+#                                       SPOKAPILOTE_SIGN_AZURE_PROFILE   = nom du profil de certificat
+#                                       SPOKAPILOTE_SIGN_AZURE_CORRELATION_ID = (facultatif) identifiant de suivi (n° de build)
+#                                       SPOKAPILOTE_SIGN_AZURE_DLIB      = (facultatif) chemin de Azure.CodeSigning.Dlib.dll
+#                                       SPOKAPILOTE_SIGN_AZURE_PUBLISHER = (facultatif) sujet exact du certificat (éditeur MSIX)
 #                                       + connexion Azure : « az login » ou AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
+#   (d) SignPath                        rien ici : la signature a lieu dans le service SignPath, appelé par un workflow
+#                                       GitHub Actions (packaging\signpath\, docs\SIGNATURE.md) ; les scripts construisent
+#                                       sans signature, puis -SkipPublish (build-installer.ps1) reprend les fichiers signés.
 #   Réglages communs (facultatifs) :    SPOKAPILOTE_SIGN_TIMESTAMP       = serveur d'horodatage RFC 3161
 #                                       SPOKAPILOTE_SIGN_REQUIRED=1      = échoue si aucune signature n'est configurée
 #                                       SPOKAPILOTE_SIGN_DISABLE=1       = ignore la configuration (construction non signée)
 # Sans aucune de ces variables, rien ne change : les fichiers sont construits sans signature.
+# Vérifier une configuration sans rien construire, ou une version publiée : scripts\signing-check.ps1.
 
 $script:SpokaRoot = Split-Path -Parent $PSScriptRoot
 $script:SpokaSignUrl = "https://github.com/Spokator/SpokaPilote"
@@ -74,28 +84,80 @@ function Find-ArtifactSigningDlib {
     return $dll.FullName
 }
 
+# Identités Azure ignorées par la bibliothèque (DefaultAzureCredential) : seules restent EnvironmentCredential
+# (AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET) et AzureCliCredential (« az login », ou azure/login en CI).
+# Sans cette liste, un jeton en cache d'une autre identité (Visual Studio...) provoque des erreurs 400 / 403.
+$script:ArtifactSigningExcludedCredentials = @(
+    "ManagedIdentityCredential", "WorkloadIdentityCredential", "SharedTokenCacheCredential",
+    "VisualStudioCredential", "VisualStudioCodeCredential", "AzurePowerShellCredential",
+    "AzureDeveloperCliCredential", "InteractiveBrowserCredential"
+)
+
+# metadata.json (UTF-8 sans BOM) pour les variables SPOKAPILOTE_SIGN_AZURE_* ; propre à ce processus.
+function New-ArtifactSigningMetadata($Values, [string]$CorrelationId) {
+    $meta = [ordered]@{}
+    foreach ($k in $Values.Keys) { $meta[$k] = $Values[$k] }
+    if ($CorrelationId) { $meta["CorrelationId"] = $CorrelationId }
+    $meta["ExcludeCredentials"] = $script:ArtifactSigningExcludedCredentials
+    $path = Join-Path $env:TEMP "spokapilote-artifact-metadata-$PID.json"
+    [System.IO.File]::WriteAllText($path, ($meta | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
+    return $path
+}
+
+# Avertissements (jamais bloquants) : URI de région inattendue, aucune connexion Azure détectée.
+function Test-ArtifactSigningPrerequisites([string]$Endpoint) {
+    if ($Endpoint -notmatch '^https://[a-z0-9-]+\.codesigning\.azure\.net/?$') {
+        Write-Host "Azure : URI « $Endpoint » inhabituelle (attendu https://<région>.codesigning.azure.net, celle du compte) : erreur 403 probable." -ForegroundColor Yellow
+    }
+    $environment = (Get-SpokaEnv "AZURE_TENANT_ID") -and (Get-SpokaEnv "AZURE_CLIENT_ID") -and
+        ((Get-SpokaEnv "AZURE_CLIENT_SECRET") -or (Get-SpokaEnv "AZURE_CLIENT_CERTIFICATE_PATH"))
+    if (-not $environment -and -not (Get-Command az -ErrorAction SilentlyContinue)) {
+        Write-Host "Azure : ni Azure CLI (az login) ni AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET : la signature échouera (401)." -ForegroundColor Yellow
+    }
+}
+
 <#
-  Lit la configuration de signature. Renvoie $null si aucune n'est présente (construction non signée).
+  Lit la configuration de signature. Renvoie $null si aucune n'est présente (construction non signée, sans aucun
+  téléchargement), sauf avec -Required (ou SPOKAPILOTE_SIGN_REQUIRED=1) : erreur.
   Objet renvoyé : Mode, Description, SignTool, Timestamp, SignArgs (arguments de « signtool sign » sans le fichier),
-                  Subject (sujet du certificat, pour l'éditeur du MSIX ; inconnu avec Azure), Secret (à masquer).
+                  Subject (sujet du certificat, pour l'éditeur du MSIX ; avec Azure : SPOKAPILOTE_SIGN_AZURE_PUBLISHER),
+                  Secret (à masquer).
 #>
-function Get-SigningConfig {
+function Get-SigningConfig([switch]$Required) {
+    $Required = $Required -or (Get-SpokaEnv "SPOKAPILOTE_SIGN_REQUIRED") -eq "1"
     if ((Get-SpokaEnv "SPOKAPILOTE_SIGN_DISABLE") -eq "1") {
+        if ($Required) { throw "Signature exigée (-RequireSignature ou SPOKAPILOTE_SIGN_REQUIRED=1) mais désactivée (SPOKAPILOTE_SIGN_DISABLE=1)." }
         Write-Host "Signature désactivée (SPOKAPILOTE_SIGN_DISABLE=1)." -ForegroundColor Yellow
         return $null
     }
     $thumb = Get-SpokaEnv "SPOKAPILOTE_SIGN_THUMBPRINT"
     $pfx = Get-SpokaEnv "SPOKAPILOTE_SIGN_PFX"
     $azure = Get-SpokaEnv "SPOKAPILOTE_SIGN_AZURE_METADATA"
-    $configured = @($thumb, $pfx, $azure | Where-Object { $_ })
+    $azureVars = [ordered]@{
+        Endpoint               = "SPOKAPILOTE_SIGN_AZURE_ENDPOINT"
+        CodeSigningAccountName = "SPOKAPILOTE_SIGN_AZURE_ACCOUNT"
+        CertificateProfileName = "SPOKAPILOTE_SIGN_AZURE_PROFILE"
+    }
+    $azureValues = [ordered]@{}
+    foreach ($field in $azureVars.Keys) { $azureValues[$field] = Get-SpokaEnv $azureVars[$field] }
+    $azureFromEnv = @($azureValues.Values | Where-Object { $_ }).Count -gt 0
+    if ($azure -and $azureFromEnv) {
+        throw "Azure Artifact Signing : définissez SPOKAPILOTE_SIGN_AZURE_METADATA OU SPOKAPILOTE_SIGN_AZURE_ENDPOINT / _ACCOUNT / _PROFILE, pas les deux."
+    }
+    $azureMode = if ($azure -or $azureFromEnv) { "azure" } else { $null }
+    $configured = @($thumb, $pfx, $azureMode | Where-Object { $_ })
     if ($configured.Count -eq 0) {
-        if ((Get-SpokaEnv "SPOKAPILOTE_SIGN_REQUIRED") -eq "1") {
-            throw "SPOKAPILOTE_SIGN_REQUIRED=1 mais aucune signature n'est configurée (voir docs\SIGNATURE.md)."
+        if ($Required) {
+            throw "Signature exigée (-RequireSignature ou SPOKAPILOTE_SIGN_REQUIRED=1) mais aucune signature n'est configurée (voir docs\SIGNATURE.md)."
         }
         return $null
     }
     if ($configured.Count -gt 1) {
-        throw "Plusieurs signatures configurées (SPOKAPILOTE_SIGN_THUMBPRINT / _PFX / _AZURE_METADATA) : n'en gardez qu'une."
+        throw "Plusieurs signatures configurées (SPOKAPILOTE_SIGN_THUMBPRINT / _PFX / _AZURE_*) : n'en gardez qu'une."
+    }
+    if ($azureFromEnv) {
+        $missing = @($azureVars.Keys | Where-Object { -not $azureValues[$_] } | ForEach-Object { $azureVars[$_] })
+        if ($missing.Count -gt 0) { throw "Azure Artifact Signing : définissez aussi $($missing -join ', ') (voir docs\SIGNATURE.md)." }
     }
 
     $tools = Get-SdkBuildTools
@@ -131,22 +193,33 @@ function Get-SigningConfig {
         $defaultTs = "http://timestamp.digicert.com"
     }
     else {
-        if (-not (Test-Path $azure)) { throw "SPOKAPILOTE_SIGN_AZURE_METADATA : fichier introuvable ($azure)." }
-        $azure = (Resolve-Path $azure).Path
-        try { $meta = Get-Content $azure -Raw -Encoding UTF8 | ConvertFrom-Json } catch { throw "$azure n'est pas un JSON valide." }
-        foreach ($field in "Endpoint", "CodeSigningAccountName", "CertificateProfileName") {
-            if (-not $meta.$field) { throw "$azure : champ « $field » manquant (voir docs\SIGNATURE.md)." }
+        if ($azureFromEnv) {
+            # Sans fichier : metadata.json généré pour cette construction (intégration continue, secrets du dépôt).
+            $meta = [pscustomobject]$azureValues
+            $azure = New-ArtifactSigningMetadata $azureValues (Get-SpokaEnv "SPOKAPILOTE_SIGN_AZURE_CORRELATION_ID")
+            $origin = "variables SPOKAPILOTE_SIGN_AZURE_*"
         }
-        # La bibliothèque Azure refuse un JSON précédé d'un BOM UTF-8 (Bloc-notes, Set-Content -Encoding UTF8) : copie sans BOM.
-        $bytes = [System.IO.File]::ReadAllBytes($azure)
-        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-            $clean = Join-Path $env:TEMP "spokapilote-artifact-metadata.json"
-            [System.IO.File]::WriteAllBytes($clean, $bytes[3..($bytes.Length - 1)])
-            $azure = $clean
+        else {
+            if (-not (Test-Path $azure)) { throw "SPOKAPILOTE_SIGN_AZURE_METADATA : fichier introuvable ($azure)." }
+            $azure = (Resolve-Path $azure).Path
+            try { $meta = Get-Content $azure -Raw -Encoding UTF8 | ConvertFrom-Json } catch { throw "$azure n'est pas un JSON valide." }
+            foreach ($field in "Endpoint", "CodeSigningAccountName", "CertificateProfileName") {
+                if (-not $meta.$field) { throw "$azure : champ « $field » manquant (voir docs\SIGNATURE.md)." }
+            }
+            # La bibliothèque Azure refuse un JSON précédé d'un BOM UTF-8 (Bloc-notes, Set-Content -Encoding UTF8) : copie sans BOM.
+            $bytes = [System.IO.File]::ReadAllBytes($azure)
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+                $clean = Join-Path $env:TEMP "spokapilote-artifact-metadata.json"
+                [System.IO.File]::WriteAllBytes($clean, $bytes[3..($bytes.Length - 1)])
+                $azure = $clean
+            }
+            $origin = Split-Path $azure -Leaf
         }
+        Test-ArtifactSigningPrerequisites $meta.Endpoint
         $dlib = Find-ArtifactSigningDlib
         $modeArgs = @("/dlib", $dlib, "/dmdf", $azure)
-        $mode = "Azure"; $description = "Azure Artifact Signing (compte $($meta.CodeSigningAccountName), profil $($meta.CertificateProfileName))"
+        $mode = "Azure"; $description = "Azure Artifact Signing (compte $($meta.CodeSigningAccountName), profil $($meta.CertificateProfileName), $origin)"
+        $subject = Get-SpokaEnv "SPOKAPILOTE_SIGN_AZURE_PUBLISHER" # inconnu sinon : -Publisher de build-store.ps1
         $defaultTs = "http://timestamp.acs.microsoft.com"
     }
     $ts = Get-SpokaEnv "SPOKAPILOTE_SIGN_TIMESTAMP"
@@ -217,6 +290,28 @@ function Test-CodeSignature($Config, [string]$Path) {
         return
     }
     throw "Signature de $name : $($sig.Status) — $($sig.StatusMessage)"
+}
+
+# État de la signature Authenticode d'un fichier livré (exe, dll, msi), sans configuration : vérification d'une version
+# publiée (scripts\signing-check.ps1 -Path) ou contrôle avant publication (release.ps1).
+function Get-FileSignatureReport([string]$Path) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $Path
+    $cert = $sig.SignerCertificate
+    $org = $null
+    if ($cert -and $cert.Subject -match '(?:^|,\s*)O="?([^",]+)') { $org = $Matches[1] }
+    [pscustomobject]@{
+        File         = Split-Path $Path -Leaf
+        Status       = "$($sig.Status)"
+        Signer       = if ($cert) { $cert.Subject } else { $null }
+        Organization = $org
+        Issuer       = if ($cert) { $cert.Issuer } else { $null }
+        Thumbprint   = if ($cert) { $cert.Thumbprint } else { $null }
+        # « Catalog » : fichier de Windows reconnu par son empreinte dans un catalogue système, sans signature intégrée.
+        Embedded     = "$($sig.SignatureType)" -eq "Authenticode"
+        Timestamped  = [bool]$sig.TimeStamperCertificate
+        Timestamper  = if ($sig.TimeStamperCertificate) { $sig.TimeStamperCertificate.Subject } else { $null }
+        SelfSigned   = [bool]($cert -and $cert.Subject -eq $cert.Issuer)
+    }
 }
 
 # Commande de signature pour Inno Setup (ISCC /S<nom>=<commande>) : $q = guillemet, $f = fichier à signer, $$ = « $ ».

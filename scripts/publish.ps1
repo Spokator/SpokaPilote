@@ -2,18 +2,23 @@
 #   -Portable : produit aussi dist\SpokaPilote-Portable-<version>-<arch>.zip (mode portable, voir docs\MODE-PORTABLE.md).
 #   Le nom de l'archive ne contient jamais « Setup » ni « Installer » : les versions 1.0.x prennent le premier « Setup* »
 #   d'une Release pour l'installeur (contrat vérifié par les tests : UpdateChecker.PortableAssetName).
+#   -RequireSignature : échoue si aucune signature n'est configurée (docs\SIGNATURE.md).
+#   -UseExistingOutput : reprend dist\app-<arch> tel quel, sans recompiler ni signer (fichiers signés par un service
+#   externe, ex. SignPath) ; seuls l'archive portable et les contrôles d'exécution sont refaits.
 param(
     [string]$Configuration = "Release",
     [ValidateSet("x64", "arm64")] [string]$Arch = "x64",
     [switch]$SkipTests,
-    [switch]$Portable
+    [switch]$Portable,
+    [switch]$RequireSignature,
+    [switch]$UseExistingOutput
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-if (-not $SkipTests) {
+if (-not $SkipTests -and -not $UseExistingOutput) {
     $env:SPOKAPILOTE_HOME = Join-Path $env:TEMP "spokapilote-tests"
     dotnet test "$root\tests\SpokaPilote.Core.Tests" -c $Configuration --nologo
     if ($LASTEXITCODE -ne 0) { throw "Les tests ont échoué." }
@@ -21,14 +26,17 @@ if (-not $SkipTests) {
 }
 
 $out = Join-Path $root "dist\app-$Arch"
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+if (-not $UseExistingOutput) {
+    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 
-# Les deux exécutables partagent le même runtime .NET dans un seul dossier (installeur plus léger).
-foreach ($project in "src\SpokaPilote.App\SpokaPilote.App.csproj", "src\SpokaPilote.Cli\SpokaPilote.Cli.csproj") {
-    dotnet publish "$root\$project" -c $Configuration -r "win-$Arch" --self-contained true `
-        -p:DebugType=none -o $out --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw "La publication de $project a échoué." }
+    # Les deux exécutables partagent le même runtime .NET dans un seul dossier (installeur plus léger).
+    foreach ($project in "src\SpokaPilote.App\SpokaPilote.App.csproj", "src\SpokaPilote.Cli\SpokaPilote.Cli.csproj") {
+        dotnet publish "$root\$project" -c $Configuration -r "win-$Arch" --self-contained true `
+            -p:DebugType=none -o $out --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw "La publication de $project a échoué." }
+    }
 }
+elseif (-not (Test-Path $out)) { throw "-UseExistingOutput : $out introuvable (publiez d'abord sans cette option)." }
 # Contrôles : deux projets publiés dans le même dossier ne doivent jamais s'écraser (Windows ignore la casse).
 foreach ($required in "SpokaPilote.App.exe", "SpokaPilote.App.dll", "spokapilote.exe", "spokapilote.dll", "SpokaPilote.Core.dll") {
     if (-not (Test-Path (Join-Path $out $required))) { throw "Fichier attendu absent après publication : $required" }
@@ -36,12 +44,22 @@ foreach ($required in "SpokaPilote.App.exe", "SpokaPilote.App.dll", "spokapilote
 # Signature FACULTATIVE (uniquement si configurée, voir docs\SIGNATURE.md) des seuls fichiers de SpokaPilote :
 # le runtime .NET et les bibliothèques Microsoft sont déjà signés par Microsoft.
 . "$PSScriptRoot\signing.ps1"
-$signing = Get-SigningConfig
-if ($signing) {
-    Write-Host "Signature : $($signing.Description)" -ForegroundColor Cyan
-    $own = @(Get-ChildItem $out -Recurse -File -Include *.exe, *.dll | Where-Object Name -like "SpokaPilote*" | ForEach-Object FullName)
-    Invoke-CodeSign $signing $own
-    foreach ($f in $own) { Test-CodeSignature $signing $f }
+$own = @(Get-ChildItem $out -Recurse -File -Include *.exe, *.dll | Where-Object Name -like "SpokaPilote*" | ForEach-Object FullName)
+if ($UseExistingOutput) {
+    # Fichiers signés ailleurs (SignPath...) : contrôle seulement, rien n'est re-signé.
+    $unsigned = @($own | ForEach-Object { Get-FileSignatureReport $_ } | Where-Object { -not ($_.Embedded -and $_.Timestamped) })
+    if ($unsigned.Count -gt 0 -and ($RequireSignature -or (Get-SpokaEnv "SPOKAPILOTE_SIGN_REQUIRED") -eq "1")) {
+        throw "Fichiers non signés ou non horodatés dans $out : $(($unsigned | ForEach-Object File) -join ', ')"
+    }
+    Write-Host "Fichiers repris de $out : $($own.Count - $unsigned.Count) signé(s) et horodaté(s) sur $($own.Count)" -ForegroundColor Cyan
+}
+else {
+    $signing = Get-SigningConfig -Required:$RequireSignature
+    if ($signing) {
+        Write-Host "Signature : $($signing.Description)" -ForegroundColor Cyan
+        Invoke-CodeSign $signing $own
+        foreach ($f in $own) { Test-CodeSignature $signing $f }
+    }
 }
 
 # Archive portable : copie de dist\app-<arch> + fichier témoin + dossier Depot vide + LISEZMOI.txt, dans un dossier

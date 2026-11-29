@@ -1,0 +1,55 @@
+# Veille hebdomadaire des catalogues constructeurs (Dell, HP, Lenovo, Microsoft Update Catalog, NVIDIA, Surface).
+# Un petit échantillon réel est téléchargé (une vingtaine de requêtes, l'une après l'autre, User-Agent du moteur) puis lu
+# par les analyseurs de SpokaPilote : tests\SpokaPilote.Core.Tests\CatalogCanaryTests.cs, via scripts\catalog-canary.ps1.
+# En cas d'échec, un ticket « Catalogues : changement détecté chez <éditeur> » est ouvert (ou complété) ; il est fermé
+# automatiquement quand les contrôles redeviennent conformes. Les fichiers téléchargés restent dans le dossier temporaire
+# du runner et dans l'artefact (30 jours) : ils ne sont jamais commités (le workflow n'a que la lecture du dépôt).
+name: Veille des catalogues
+
+on:
+  schedule:
+    - cron: "23 5 * * 1" # chaque lundi, 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: catalogues
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    # Pas de veille planifiée sur les copies (forks) du dépôt : les éditeurs ne sont sollicités qu'une fois par semaine.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'Spokator/SpokaPilote'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build tests/SpokaPilote.Core.Tests -c Release
+
+      - name: Veille
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPOKAPILOTE_HOME: ${{ runner.temp }}\spokapilote
+        run: ./scripts/catalog-canary.ps1 -Folder "$env:RUNNER_TEMP\catalogues" -NoBuild -OpenIssues
+
+      - name: Échantillons et résultats
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: catalogues-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/catalogues
+            !${{ runner.temp }}/catalogues/**/x-*/**
+            !${{ runner.temp }}/catalogues/home/**
+          retention-days: 30
+          if-no-files-found: warn

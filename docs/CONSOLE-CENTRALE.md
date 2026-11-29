@@ -570,6 +570,9 @@ Les déclencheurs s'activent ou se désactivent un par un dans la page **Paramè
 - **Annulations** : seuls les paquets ajoutés par SpokaPilote lui-même, et inchangés depuis, sont retirés, sans
   `/force` ([OUTILS-TECHNICIEN.md, § 5](OUTILS-TECHNICIEN.md#5-retour-arrière-et-sauvegardes-401)).
 - **Comptes et sessions** : voir § 2.1 (empreintes PBKDF2, cookie `HttpOnly` / `SameSite=Strict`, jeton anti-CSRF).
+- **Données personnelles (RGPD)** : ce que la console et les postes collectent, où c'est stocké, durées de conservation,
+  réponse à une demande d'accès ou d'effacement, limites (base SQLite non chiffrée : chiffrez le disque de l'hôte) —
+  voir [DONNEES-ET-RGPD.md](DONNEES-ET-RGPD.md), document destiné au DPO.
 
 ### Journal d'audit (3.1)
 
