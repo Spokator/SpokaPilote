@@ -1,0 +1,37 @@
+# Généré par scripts/winget-manifest.ps1 — ne pas modifier à la main.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: Spoka.SpokaPilote
+PackageVersion: 4.2.0
+MinimumOSVersion: 10.0.17763.0
+InstallerType: inno
+Scope: machine
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+UpgradeBehavior: install
+ElevationRequirement: elevatesSelf
+Commands:
+- spokapilote
+ProductCode: '{C4E1A7B2-5D3F-4A8E-9B6C-2F7D1E0A3B94}_is1'
+ReleaseDate: 2026-11-29
+AppsAndFeaturesEntries:
+- DisplayName: SpokaPilote
+  Publisher: Spoka
+  DisplayVersion: 4.2.0
+  ProductCode: '{C4E1A7B2-5D3F-4A8E-9B6C-2F7D1E0A3B94}_is1'
+InstallationMetadata:
+  DefaultInstallLocation: '%ProgramFiles%\SpokaPilote'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/Spokator/SpokaPilote/releases/download/v4.2.0/SpokaPilote-Setup-4.2.0.exe
+  InstallerSha256: 864796C66976BFED312EF3A73198C2A5CFB39C9494E0BC5A86EDDD30AB2EA329
+- Architecture: arm64
+  InstallerUrl: https://github.com/Spokator/SpokaPilote/releases/download/v4.2.0/SpokaPilote-Installer-4.2.0-arm64.exe
+  InstallerSha256: D34FC5020BC4496E86B1FDDE02DA60000E68DC6E77631DEDC2E742F4484F3CB6
+ManifestType: installer
+ManifestVersion: 1.10.0
