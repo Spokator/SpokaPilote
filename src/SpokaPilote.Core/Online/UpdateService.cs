@@ -110,8 +110,9 @@ internal sealed class UpdateService(UpdateSourceConfig config, AppIdentity ident
         // Étalement : les postes qui vérifient ensemble (démarrage à 9 h) ne reviennent pas ensemble.
         var jitter = TimeSpan.FromSeconds(env.Random.NextDouble() * Math.Min(interval.TotalSeconds / 4, TimeSpan.FromHours(4).TotalSeconds));
         state.CheckedAt = Now;
+        // Limitation : retour dès la reprise (déjà étalée de 0 à 5 minutes, voir Spread), si elle précède l'échéance normale.
         state.NextCheckAt = result is { Status: UpdateCheckStatus.Deferred, RetryAt: { } retry } && retry < Now + interval
-            ? retry + TimeSpan.FromSeconds(env.Random.NextDouble() * 300)
+            ? retry
             : Now + interval + jitter;
         state.Result = new CachedResult
         {
@@ -347,9 +348,9 @@ internal sealed class UpdateService(UpdateSourceConfig config, AppIdentity ident
         var url = new Uri($"https://{GitHubReleases.WebHost}/{Repository}/releases/expanded_assets/{Uri.EscapeDataString(tag)}");
         using var response = await SendAsync(url, null, ct).ConfigureAwait(false);
         if (response is null) return new GitHubLookup(GitHubLookupStatus.Unreachable);
-        if (GitHubReleases.RateLimitedUntil(response, Now) is { } until)
+        if (GitHubReleases.RateLimitedUntil(response, Now) is { } limited)
         {
-            state.WebBackoffUntil = until;
+            state.WebBackoffUntil = Spread(limited);
             return new GitHubLookup(GitHubLookupStatus.RateLimited);
         }
         if (response.StatusCode == HttpStatusCode.NotFound) return new GitHubLookup(GitHubLookupStatus.NotFound);
@@ -369,8 +370,9 @@ internal sealed class UpdateService(UpdateSourceConfig config, AppIdentity ident
         var url = new Uri($"https://{GitHubReleases.WebHost}/{Repository}/releases/latest");
         using var response = await SendAsync(url, null, ct).ConfigureAwait(false);
         if (response is null) return null;
-        if (GitHubReleases.RateLimitedUntil(response, Now) is { } until)
+        if (GitHubReleases.RateLimitedUntil(response, Now) is { } limited)
         {
+            var until = Spread(limited);
             state.WebBackoffUntil = until;
             Log.Info($"github.com limite les requêtes de cette adresse : prochaine vérification directe après {Local(until)}.");
             return null;
@@ -398,8 +400,9 @@ internal sealed class UpdateService(UpdateSourceConfig config, AppIdentity ident
         var etag = useETag && state.ApiBody is not null ? state.ApiETag : null;
         using var response = await SendAsync(url, etag, ct).ConfigureAwait(false);
         if (response is null) return new GitHubLookup(GitHubLookupStatus.Unreachable);
-        if (GitHubReleases.RateLimitedUntil(response, Now) is { } until)
+        if (GitHubReleases.RateLimitedUntil(response, Now) is { } limited)
         {
+            var until = Spread(limited);
             state.ApiBackoffUntil = until;
             Log.Info($"Limite de l'API GitHub atteinte pour cette adresse IP : pas de nouvel appel avant {Local(until)} (dernier résultat connu conservé).");
             return new GitHubLookup(GitHubLookupStatus.RateLimited);
@@ -486,6 +489,9 @@ internal sealed class UpdateService(UpdateSourceConfig config, AppIdentity ident
         new(UpdateCheckStatus.Failed, null, $"Vérification des mises à jour impossible : {reason.TrimEnd('.')}.");
 
     private static string Local(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm", CultureInfo.GetCultureInfo("fr-FR"));
+
+    /// <summary>Reprise après limitation, plus 0 à 5 minutes au hasard : les postes d'un même site ne reviennent pas à la même seconde.</summary>
+    private DateTimeOffset Spread(DateTimeOffset until) => until + TimeSpan.FromSeconds(env.Random.NextDouble() * 300);
 
     private static DateTimeOffset? Min(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a < b ? a : b;
 

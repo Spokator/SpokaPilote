@@ -428,7 +428,8 @@ public sealed class UpdateSourceTests : IDisposable
 
         var first = await Service(github).CheckAsync(Current, false, default);
         Assert.Equal(UpdateCheckStatus.Deferred, first.Status);
-        Assert.Equal(reset, first.RetryAt);
+        // Reprise annoncée par GitHub, plus 0 à 5 minutes au hasard (ici 0,5 × 300 s) : les postes ne reviennent pas ensemble.
+        Assert.Equal(reset.AddSeconds(150), first.RetryAt);
         Assert.Equal(new Version(4, 2, 0), first.LatestVersion);
         Assert.Contains("limite", first.Message);
         Assert.Null(first.Update);
@@ -439,8 +440,13 @@ public sealed class UpdateSourceTests : IDisposable
         Assert.Equal(UpdateCheckStatus.Deferred, (await Service(github).CheckAsync(Current, false, default)).Status);
         Assert.Equal(0, github.Count("api.github.com"));
 
+        // Juste après l'heure de GitHub, mais avant l'étalement : toujours rien.
+        _clock.Now = reset.AddSeconds(60);
+        await Service(github).CheckAsync(Current, false, default);
+        Assert.Equal(0, github.Count("api.github.com"));
+
         // Après la reprise : l'API est de nouveau interrogée.
-        _clock.Now = reset.AddSeconds(1);
+        _clock.Now = reset.AddSeconds(151);
         github.Routes[ApiTag("v4.2.0")] = _ => Text(ApiJson("v4.2.0", ("SpokaPilote-Setup-4.2.0.exe", ShaA)), "application/json");
         var after = await Service(github).CheckAsync(Current, false, default);
         Assert.Equal(ShaA, after.Update!.Sha256);
