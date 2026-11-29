@@ -26,7 +26,7 @@ public sealed class CandidateItem : ObservableObject
         }
         else if (candidate.BlockedReason is not null)
         {
-            _status = Loc.T("⛔ Bloqué par la politique");
+            _status = BlockedLabel(candidate);
             _statusDetail = candidate.BlockedReason;
         }
         else if (candidate.IsInformational)
@@ -43,12 +43,16 @@ public sealed class CandidateItem : ObservableObject
     public void MarkBlockedSinceScan()
     {
         IsSelected = false;
-        Status = Candidate.HeldByRollout ? Loc.T("⏳ Retenu (diffusion par anneaux)") : Loc.T("⛔ Bloqué par la politique");
+        Status = Candidate.HeldByRollout ? Loc.T("⏳ Retenu (diffusion par anneaux)") : BlockedLabel(Candidate);
         StatusDetail = Candidate.HeldByRollout ? HoldText(Candidate) : Candidate.BlockedReason ?? "";
         OnPropertyChanged(nameof(IsBlocked));
         OnPropertyChanged(nameof(IsSelectable));
         OnPropertyChanged(nameof(Subtitle));
     }
+
+    /// <summary>Politique de pilotes, ou gestion des pilotes de l'entreprise (Intune, WSUS, GPO, restrictions d'installation).</summary>
+    private static string BlockedLabel(DriverCandidate c) =>
+        c.BlockedByManagement ? Loc.T("⛔ Bloqué par la gestion de l'entreprise") : Loc.T("⛔ Bloqué par la politique");
 
     public bool IsBlocked => Candidate.BlockedReason is not null;
     public bool IsInformational => Candidate.IsInformational;

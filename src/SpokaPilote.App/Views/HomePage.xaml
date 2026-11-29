@@ -329,6 +329,13 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Gestion des pilotes par l'entreprise (Intune, WSUS, GPO) : ce que SpokaPilote n'installe pas, et pourquoi. -->
+                    <DockPanel Margin="0,12,0,0" Visibility="{Binding HasManagedPolicy, Converter={StaticResource BoolToVisibility}}">
+                        <app:Glyph Style="{StaticResource InfoIcon}" FontSize="15" Margin="0,1,12,0" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding ManagedPolicyText, Mode=OneWay}"
+                                   AutomationProperties.Name="Gestion des pilotes par l'entreprise" />
+                    </DockPanel>
+
                     <!-- Sources qui n'ont pas répondu : résultats possiblement incomplets. -->
                     <DockPanel Margin="0,12,0,0" Visibility="{Binding HasSourceWarnings, Converter={StaticResource BoolToVisibility}}">
                         <app:Glyph Style="{StaticResource WarningIcon}" FontSize="15" Margin="0,1,12,0" />

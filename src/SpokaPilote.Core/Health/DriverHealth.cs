@@ -37,6 +37,16 @@ public static class HealthCodes
     /// constructeur la déclare critique / urgente, information sinon). Jamais installé sans --include-firmware.
     /// </summary>
     public const string BiosOutdated = "bios-outdated";
+    /// <summary>
+    /// Pilotes laissés à la gestion de l'entreprise (Intune, WSUS, GPO) : constat global d'information, 0 point. Ces
+    /// propositions ne sont pas comptées comme « update-available ».
+    /// </summary>
+    public const string ManagedByOrganization = "managed-by-organization";
+    /// <summary>
+    /// Périphérique en erreur dont l'installation est refusée par les restrictions d'installation de périphériques de
+    /// l'entreprise (état voulu) : information, 0 point, à la place de « missing-driver » / « device-error ».
+    /// </summary>
+    public const string DeviceInstallBlocked = "device-install-blocked";
 }
 
 /// <summary>Constat de santé. Seuls severity, code, title, detail et deviceId sont publiés dans le rapport JSON.</summary>
@@ -121,6 +131,8 @@ public sealed class HealthOptions
     public IReadOnlyList<Intervention>? Interventions { get; init; }
     /// <summary>État du BIOS et des firmwares (catalogue du constructeur), pour le constat « bios-outdated ».</summary>
     public FirmwareStatus? Firmware { get; init; }
+    /// <summary>Gestion des pilotes par l'entreprise (restrictions d'installation, pilotes laissés à Intune / WSUS / GPO).</summary>
+    public Inventory.ManagedDriverPolicy? ManagedPolicy { get; init; }
 }
 
 /// <summary>
@@ -134,7 +146,9 @@ public sealed class HealthOptions
 /// <item>pilote tiers de plus de <see cref="OldDriverYears"/> ans (« old-driver ») : −3 chacun, −15 au total au maximum ; les dates fictives (avant 2000, ex. INF du chipset Intel datés de 1968) sont ignorées ;</item>
 /// <item>mise à jour disponible (« update-available ») : −2 chacune, −10 au total au maximum ;</item>
 /// <item>BIOS obsolète (« bios-outdated ») : −5 si le constructeur déclare la mise à jour critique / urgente (attention), −2 sinon (info) ;</item>
-/// <item>panne matérielle, périphérique désactivé : information seule, 0 point.</item>
+/// <item>panne matérielle, périphérique désactivé : information seule, 0 point ;</item>
+/// <item>périphérique refusé par les restrictions d'installation de l'entreprise (« device-install-blocked »), pilotes laissés à
+/// Intune / WSUS / GPO (« managed-by-organization ») : information seule, 0 point.</item>
 /// </list>
 /// Note : A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, E en dessous. Un poste sans constat obtient 100/A.
 /// </para>
@@ -142,6 +156,7 @@ public sealed class HealthOptions
 public static partial class DriverHealth
 {
     public const int OldDriverYears = 5;
+    private const string ManagedDriverPolicyHint = "Voir docs/POLITIQUE.md, « Cohabitation avec Intune, WSUS et les stratégies de groupe ».";
     /// <summary>
     /// Dates antérieures ignorées pour l'âge : certains INF portent volontairement une date fictive (les INF du chipset
     /// Intel sont datés du 18/07/1968 pour ne jamais passer devant un vrai pilote) ; ce ne sont pas des pilotes anciens.
@@ -178,12 +193,13 @@ public static partial class DriverHealth
     /// <summary>Santé à partir d'une analyse (inventaire, pilotes proposés, politique appliquée).</summary>
     public static HealthReport Compute(Engine.ScanResult scan, HealthOptions? options = null) =>
         Compute(scan.Devices, scan.Candidates, scan.Policy?.Effective,
-            options is { Firmware: not null } || scan.Firmware is null ? options : new HealthOptions
+            new HealthOptions
             {
                 Now = options?.Now,
                 OriginalInfNames = options?.OriginalInfNames,
                 Interventions = options?.Interventions,
-                Firmware = scan.Firmware,
+                Firmware = options?.Firmware ?? scan.Firmware,
+                ManagedPolicy = options?.ManagedPolicy ?? scan.ManagedPolicy,
             });
 
     /// <param name="devices">Inventaire du poste.</param>
@@ -267,10 +283,30 @@ public static partial class DriverHealth
             }
             if (!d.HasProblem) continue;
 
+            // Installation refusée par les restrictions d'installation de périphériques de l'entreprise : état voulu par
+            // l'organisation (clé USB, Bluetooth... interdits), pas un défaut de pilote à corriger. Information, 0 point.
+            if (options.ManagedPolicy?.DeviceDenyReason(d) is { } denied)
+            {
+                findings.Add(new HealthFinding
+                {
+                    Severity = HealthSeverity.Info,
+                    Code = HealthCodes.DeviceInstallBlocked,
+                    Title = $"Installation bloquée par l'entreprise : {d.Name}",
+                    Detail = $"{d.StatusText} (code {d.ErrorCode}). Windows refuse ce périphérique : stratégie de l'entreprise {denied}. " +
+                             "Non compté dans la note : c'est l'état voulu par l'organisation. → À lever par l'équipe qui gère les stratégies (GPO / Intune), si besoin.",
+                    DeviceId = d.InstanceId,
+                    Recommendation = "À lever par l'équipe qui gère les stratégies (GPO / Intune), si besoin.",
+                });
+                continue;
+            }
+
             var available = Installable(d);
+            var managedOnly = available is null ? candidates.FirstOrDefault(c => Targets(c, d) && c.BlockedByManagement) : null;
             var missing = d.Health == DeviceHealth.MissingDriver;
             var recommendationText = available is not null
                 ? $"Pilote disponible : {available.Title} {available.Version} ({available.SourceLabel}) — spokapilote install --only \"{d.Name}\"."
+                : managedOnly is not null
+                    ? $"Pilote trouvé ({managedOnly.Title} {managedOnly.Version}, {managedOnly.SourceLabel}) mais laissé à la gestion de l'entreprise : {managedOnly.BlockedReason}"
                 : missing
                     ? "Aucun pilote trouvé par les sources interrogées : vérifiez le site du constructeur ou le dépôt interne."
                     : $"Réparation guidée : spokapilote device repair \"{d.InstanceId}\".";
@@ -368,6 +404,24 @@ public static partial class DriverHealth
                 DeviceId = target,
                 Penalty = penalty,
                 Recommendation = "spokapilote install",
+            });
+        }
+
+        // 7. Pilotes laissés à la gestion de l'entreprise (Intune, WSUS, GPO) : un constat global d'information, 0 point. Une
+        // mise à jour que l'organisation diffuse elle-même (ou exclut volontairement) n'est pas un retard du poste ; un
+        // périphérique en erreur reste, lui, compté en 2 (il ne fonctionne pas, quel que soit l'outil chargé de le corriger).
+        var managed = candidates.Where(c => c.BlockedByManagement).ToList();
+        if (managed.Count > 0)
+        {
+            var summary = options.ManagedPolicy?.Summary;
+            findings.Add(new HealthFinding
+            {
+                Severity = HealthSeverity.Info,
+                Code = HealthCodes.ManagedByOrganization,
+                Title = managed.Count == 1 ? "1 pilote laissé à la gestion de l'entreprise" : $"{managed.Count} pilotes laissés à la gestion de l'entreprise",
+                Detail = (string.IsNullOrWhiteSpace(summary) ? managed[0].BlockedReason : summary) +
+                         " Non compté dans la note : ces pilotes relèvent de l'outil de l'organisation (Intune, WSUS, stratégie de groupe).",
+                Recommendation = ManagedDriverPolicyHint,
             });
         }
 

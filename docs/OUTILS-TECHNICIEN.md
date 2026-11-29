@@ -57,6 +57,8 @@ On part de 100 points :
 | BIOS obsolète, autre importance (`bios-outdated`) | info | −2 |
 | Panne matérielle (`hardware-fault`) | info | 0 (ce n'est pas un problème de pilote) |
 | Périphérique désactivé (`device-disabled`) | info | 0 (souvent volontaire) |
+| Périphérique refusé par les restrictions d'installation de l'entreprise (`device-install-blocked`, 4.2) | info | 0 (état voulu par l'organisation) |
+| Pilotes laissés à Intune / WSUS / une GPO (`managed-by-organization`, 4.2, un constat global) | info | 0 — voir [POLITIQUE.md](POLITIQUE.md#cohabitation-avec-intune-wsus-et-les-stratégies-de-groupe) |
 
 Note : **A** ≥ 90 · **B** ≥ 75 · **C** ≥ 60 · **D** ≥ 40 · **E** en dessous. Un poste sans constat obtient 100/A.
 

@@ -87,6 +87,9 @@ public sealed class PolicyLoader
         _http = http ?? Http.Client;
     }
 
+    /// <summary>Configuration du poste (choix « respecter la gestion de l'entreprise » à la revérification avant installation).</summary>
+    internal Settings Settings => _settings;
+
     /// <summary>Remplace la source configurée pour cette exécution (option --policy). La politique n'est alors pas mise en cache.</summary>
     public string? SourceOverride { get; init; }
     public bool UseCache { get; init; } = true;

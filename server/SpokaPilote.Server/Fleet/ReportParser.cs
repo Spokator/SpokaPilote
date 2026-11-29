@@ -104,6 +104,7 @@ public static class ReportParser
             }).ToList();
 
         report.Health = ParseHealth(Prop(root, "health"));
+        report.ManagedDriverPolicy = ParseManaged(Prop(root, "managedDriverPolicy"));
 
         // Pilotes autorisés / bloqués par ID d'instance, pour savoir quels périphériques en erreur ont une solution.
         var allowed = new HashSet<string>(report.Candidates.Where(c => !c.IsBlocked).SelectMany(c => c.DeviceIds), StringComparer.OrdinalIgnoreCase);
@@ -189,6 +190,26 @@ public static class ReportParser
                 .OrderBy(f => f.Rank)
                 .ToList();
         return info;
+    }
+
+    /// <summary>
+    /// Objet facultatif « managedDriverPolicy » (postes 4.2) : gestion des pilotes par Intune, WSUS ou une GPO. Lecture
+    /// tolérante : tout autre type que l'objet est ignoré, textes tronqués, compteurs ramenés à 0..10 000.
+    /// </summary>
+    internal static ManagedDriverInfo? ParseManaged(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Object } m) return null;
+        static int Count(JsonElement obj, string name) =>
+            Prop(obj, name) is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out var v) && double.IsFinite(v) ? (int)Math.Clamp(v, 0, 10_000) : 0;
+        return new ManagedDriverInfo
+        {
+            Mode = Truncate(Str(m, "mode"), 40),
+            Respect = Prop(m, "respect") switch { { ValueKind: JsonValueKind.True } => true, { ValueKind: JsonValueKind.False } => false, _ => null },
+            Summary = Truncate(Str(m, "summary"), 1000),
+            Managers = Strings(Prop(m, "managers")).Take(10).Select(x => Truncate(x, 60)!).ToList(),
+            SuppressedCandidates = Count(m, "suppressedCandidates"),
+            RestrictedDevices = Count(m, "restrictedDevices"),
+        };
     }
 
     private static string? Truncate(string? value, int max) => value is null ? null : value.Length <= max ? value : value[..max] + "…";

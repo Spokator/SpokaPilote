@@ -330,7 +330,8 @@ connues (avec un avertissement dans le journal).
 | `policySource` | — | politique de pilotes : chemin, UNC ou HTTPS ; sinon celle de la console ([POLITIQUE.md](POLITIQUE.md#déployer-sur-le-parc)) |
 | `useConsoleCache` | `auto` | cache de pilotes de la console : `auto`, `on` (avertit à chaque repli), `off` |
 | `consoleCacheCatalogs` | `true` | catalogues aussi relayés par la console |
-| `useWindowsUpdate` · `windowsUpdateBypassWsus` · `useMicrosoftCatalog` · `useOemCatalogs` · `useGpuVendorSources` | `true` | sources de pilotes |
+| `useWindowsUpdate` · `windowsUpdateBypassWsus` · `useMicrosoftCatalog` · `useOemCatalogs` · `useGpuVendorSources` | `true` | sources de pilotes (`windowsUpdateBypassWsus` est sans effet quand l'organisation fait passer les pilotes par WSUS et que `respectManagedDriverPolicy` vaut `true`) |
+| `respectManagedDriverPolicy` | `true` | 4.2 : respecter la gestion des pilotes déjà en place (Intune / Windows Update for Business, WSUS, GPO « Ne pas inclure les pilotes », restrictions d'installation de périphériques) ; voir [POLITIQUE.md](POLITIQUE.md#cohabitation-avec-intune-wsus-et-les-stratégies-de-groupe) |
 | `nvidiaBranch` | `studio` | `studio` ou `gameready` |
 | `includeBiosAndFirmware` | `false` | proposer aussi BIOS et micrologiciels |
 | `createRestorePoint` · `backupDriversBeforeInstall` | `true` | filets de sécurité avant installation |

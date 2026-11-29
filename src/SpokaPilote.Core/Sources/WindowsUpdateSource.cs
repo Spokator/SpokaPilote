@@ -41,7 +41,11 @@ public sealed partial class WindowsUpdateSource : IDriverSource
         dynamic session = Activator.CreateInstance(type)!;
         session.ClientApplicationID = "SpokaPilote";
         dynamic searcher = session.CreateUpdateSearcher();
-        var bypass = context.Settings.WindowsUpdateBypassWsus;
+        // Contournement de WSUS (WSUS n'approuve souvent pas les pilotes), sauf si l'organisation fait passer les pilotes par
+        // WSUS et que sa gestion est respectée : la recherche passe alors par WSUS (pilotes approuvés seulement).
+        var bypass = context.Settings.WindowsUpdateBypassWsus && context.ManagedPolicy?.AllowsWsusBypass != false;
+        if (context.Settings.WindowsUpdateBypassWsus && !bypass)
+            Log.Info("Pilotes distribués par WSUS sur ce poste : recherche Windows Update par WSUS (WindowsUpdateBypassWsus sans effet, gestion de l'entreprise respectée).");
         if (bypass) searcher.ServerSelection = 2; // ssWindowsUpdate : ignore WSUS (qui n'approuve souvent pas les pilotes)
         searcher.Online = true;
 
@@ -53,6 +57,9 @@ public sealed partial class WindowsUpdateSource : IDriverSource
         catch (COMException ex)
         {
             Log.Warn($"Windows Update a refusé la recherche (0x{ex.HResult:X8}). Stratégie d'entreprise ou service arrêté ?");
+            // Recherche par WSUS (gestion de l'entreprise respectée) : un serveur injoignable ne doit pas passer pour « rien à installer ».
+            if (context.ManagedPolicy is { WsusConfigured: true } && !bypass)
+                context.Warnings.TryAdd(Name, $"recherche par WSUS ({context.ManagedPolicy.WsusServer}) en échec (0x{ex.HResult:X8}) : serveur injoignable ou refus ; résultats incomplets.");
             return results;
         }
 

@@ -38,6 +38,33 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    // ------------------------------------------------------------------ gestion des pilotes par l'entreprise (Intune, WSUS, GPO)
+
+    private Core.Inventory.ManagedDriverPolicy? _managed;
+
+    /// <summary>Gestion détectée : celle de la dernière analyse, sinon lue sur le poste (registre, lecture seule).</summary>
+    private Core.Inventory.ManagedDriverPolicy Managed => Shell.LastScan?.ManagedPolicy ?? (_managed ??=
+        Core.Engine.DriverScanEngine.ResolveManagedPolicy(Settings, null, Core.Inventory.ManagedDriverPolicyReader.ReadMachine()));
+
+    public string ManagedPolicyStatus
+    {
+        get
+        {
+            var m = Managed;
+            if (!m.IsManaged)
+                return m.Managers.Count == 0
+                    ? Loc.T("Aucune gestion des pilotes par l'entreprise détectée sur ce poste.")
+                    : Loc.F("Outils détectés ({0}), sans gestion des pilotes : SpokaPilote fonctionne normalement.", string.Join(", ", m.Managers));
+            var text = HomeViewModel.DescribeManaged(m);
+            return m.Managers.Count == 0 ? text : text + " " + Loc.F("Outils détectés : {0}.", string.Join(", ", m.Managers));
+        }
+    }
+
+    /// <summary>La politique de pilotes de l'organisation fixe ce choix (settings.respectManagedDriverPolicy) : la case est alors indicative.</summary>
+    public string ManagedPolicyOverrideNote => Managed.RespectOrigin == "politique de pilotes"
+        ? Loc.T("Ce choix est fixé par la politique de pilotes de l'organisation (respectManagedDriverPolicy) : elle l'emporte sur cette case.")
+        : "";
+
     // ------------------------------------------------------------------ enregistrement
 
     public string SettingsFileNote => Shell.IsPortable

@@ -51,7 +51,8 @@
                         <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,8"
                                    Text="Où SpokaPilote cherche les pilotes. Le dépôt de pilotes de l'entreprise (Outils) est toujours consulté en premier. Une source décochée est signalée avec les résultats de l'analyse." />
                         <CheckBox Content="Windows Update" IsChecked="{Binding Settings.UseWindowsUpdate}" Margin="0,4" />
-                        <CheckBox Content="Interroger Windows Update directement même si le poste est géré par WSUS" IsChecked="{Binding Settings.WindowsUpdateBypassWsus}" Margin="28,4,0,4" />
+                        <CheckBox Content="Interroger Windows Update directement même si le poste est géré par WSUS" IsChecked="{Binding Settings.WindowsUpdateBypassWsus}" Margin="28,4,0,4"
+                                  ToolTip="Sans effet quand l'entreprise fait passer les pilotes par WSUS et que sa gestion est respectée (voir « Gestion des pilotes par l'entreprise »)" />
                         <CheckBox Content="Microsoft Update Catalog (recherche par identifiant matériel ; nécessaire pour l'analyse complète)" IsChecked="{Binding Settings.UseMicrosoftCatalog}" Margin="0,4" />
                         <CheckBox Content="Catalogues officiels des constructeurs (Dell, HP, Lenovo)" IsChecked="{Binding Settings.UseOemCatalogs}" Margin="0,4" />
                         <CheckBox Content="Pilotes graphiques des fabricants (NVIDIA automatique ; Intel et AMD : lien officiel)" IsChecked="{Binding Settings.UseGpuVendorSources}" Margin="0,4" />
@@ -64,6 +65,26 @@
                         </StackPanel>
                         <CheckBox Content="Proposer aussi les mises à jour de BIOS et de firmware" IsChecked="{Binding Settings.IncludeBiosAndFirmware}" Margin="0,4"
                                   ToolTip="Jamais cochées d'office dans la liste des pilotes : chaque mise à jour de BIOS se choisit à la main" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 1 bis. Cohabitation avec Intune, WSUS et les stratégies de groupe (docs/POLITIQUE.md). -->
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Gestion des pilotes par l'entreprise" />
+                        <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,8"
+                                   Text="Intune, WSUS ou une stratégie de groupe gèrent peut-être déjà les pilotes de ce poste. Par défaut, SpokaPilote les respecte : il n'installe pas ce que ces outils excluent ou bloquent, et dit pourquoi." />
+                        <DockPanel Margin="0,0,0,8">
+                            <app:Glyph Style="{StaticResource InfoIcon}" FontSize="15" Margin="0,1,12,0" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding ManagedPolicyStatus, Mode=OneWay}"
+                                       AutomationProperties.Name="Gestion des pilotes détectée sur ce poste" />
+                        </DockPanel>
+                        <CheckBox Content="Respecter la gestion des pilotes de l'entreprise (Intune, WSUS, stratégies de groupe)"
+                                  IsChecked="{Binding Settings.RespectManagedDriverPolicy}" Margin="0,4" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" TextWrapping="Wrap"
+                                   Text="Décoché : la gestion est seulement signalée et SpokaPilote installe quand même. Les restrictions d'installation de périphériques restent appliquées : Windows les impose." />
+                        <TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" TextWrapping="Wrap" Text="{Binding ManagedPolicyOverrideNote, Mode=OneWay}"
+                                   Visibility="{Binding ManagedPolicyOverrideNote, Converter={StaticResource VisibleWhen}}" />
                     </StackPanel>
                 </Border>
 

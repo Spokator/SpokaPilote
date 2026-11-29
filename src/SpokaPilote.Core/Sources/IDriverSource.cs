@@ -22,6 +22,8 @@ public sealed class ScanContext
     public required Settings Settings { get; init; }
     public required ScanOptions Options { get; init; }
     public IProgress<ScanProgress>? Progress { get; init; }
+    /// <summary>Gestion des pilotes par l'entreprise (Intune, WSUS, GPO) ; null = non lue (aucune contrainte).</summary>
+    public Inventory.ManagedDriverPolicy? ManagedPolicy { get; set; }
 
     /// <summary>Avertissements non bloquants remontés par les sources (ex. catalogue saturé, résultats partiels).</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> Warnings { get; } = new();

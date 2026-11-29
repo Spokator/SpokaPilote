@@ -48,6 +48,7 @@ internal static partial class Program
 
         WriteLine($"\nMachine   : {scan.System.ComputerName} — {scan.System.Manufacturer} {scan.System.DisplayModel}", ConsoleColor.White);
         PrintPolicySummary(scan.Policy);
+        PrintManagedPolicy(scan.ManagedPolicy, detailed: true);
         foreach (var (src, err) in scan.SourceErrors) WriteLine($"  ⚠ {src} indisponible : {err}", ConsoleColor.Yellow);
         PrintHealth(health, detailed: true);
         if (!a.Flag("quick")) PrintFirmware(scan, detailed: true);

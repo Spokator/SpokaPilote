@@ -557,12 +557,19 @@ public sealed class PolicySettings
     public bool UseReferenceBlocklist { get; set; } = true;
     /// <summary>Identifiants de règles de la liste de référence à ne pas appliquer.</summary>
     public List<string> IgnoreReferenceRules { get; set; } = new();
+    /// <summary>
+    /// Respecter la gestion des pilotes déjà en place sur les postes (Intune, WSUS, GPO, restrictions d'installation) : absent =
+    /// réglage du poste (RespectManagedDriverPolicy, vrai par défaut) ; true / false l'emporte sur ce réglage. Les postes
+    /// antérieurs à 4.2 refusent une politique qui contient cette clé (propriété inconnue).
+    /// </summary>
+    public bool? RespectManagedDriverPolicy { get; set; }
     public string? Comment { get; set; }
 
     [JsonIgnore] internal HashSet<DriverSourceKind>? ParsedSources { get; private set; }
 
     [JsonIgnore]
-    public bool IsDefault => AllowFirmware && AllowOptional && AllowedSources is null && !OnlyMissingDrivers && MinimumDriverAgeDays == 0;
+    public bool IsDefault => AllowFirmware && AllowOptional && AllowedSources is null && !OnlyMissingDrivers && MinimumDriverAgeDays == 0 &&
+                             RespectManagedDriverPolicy is null;
 
     internal void Validate(PolicyValidation v)
     {
@@ -848,6 +855,10 @@ public sealed record PolicyDecision(PolicyVerdict Verdict, string? Reason, Polic
     public bool IsBlocked => Verdict != PolicyVerdict.Allowed;
     /// <summary>Retenue (ou suspension) de la diffusion par anneaux de la console, plutôt qu'un blocage de la politique de l'organisation.</summary>
     public bool IsRolloutHold => IsBlocked && (Setting == "rollout" || Rule?.IsRollout == true);
+    /// <summary>Réglage d'une décision de la gestion des pilotes de l'entreprise (Intune, WSUS, GPO), pas de la politique.</summary>
+    public const string ManagedSetting = "managed";
+    /// <summary>Bloqué par la gestion des pilotes de l'entreprise (voir <see cref="Inventory.ManagedDriverPolicy"/>).</summary>
+    public bool IsManagedBlock => IsBlocked && Setting == ManagedSetting;
     public bool IsExplicitAllow => Verdict == PolicyVerdict.Allowed && Rule is not null;
 
     internal static PolicyDecision Allow(PolicyRule rule) =>
