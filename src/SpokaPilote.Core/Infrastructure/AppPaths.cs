@@ -170,23 +170,32 @@ public static class AppPaths
     /// Résout les emplacements. <paramref name="homeOverride"/> (SPOKAPILOTE_HOME) est prioritaire ; sinon le fichier
     /// témoin <see cref="PortableMarkerFileName"/> dans <paramref name="executableDirectory"/> active le mode portable ;
     /// sinon %ProgramData%\SpokaPilote. <paramref name="elevated"/> = false : la version installée écrit dans
-    /// %LocalAppData% (<see cref="AppLayout.UserRoot"/>).
+    /// %LocalAppData% (<see cref="AppLayout.UserRoot"/>). <paramref name="packageFamilyName"/> (édition Microsoft Store,
+    /// <see cref="AppDistribution.PackageFamilyName"/>) : les données de l'utilisateur vont dans le dossier du paquet
+    /// (<see cref="AppDistribution.PackageUserDataRoot"/>).
     /// </summary>
     public static AppLayout Resolve(string? homeOverride, string executableDirectory, string programData, string localAppData,
-        string machineName, string? machineId, Func<string, bool>? fileExists = null, bool elevated = true) =>
-        Resolve(AppIdentity.Current, homeOverride, executableDirectory, programData, localAppData, machineName, machineId, fileExists, elevated);
+        string machineName, string? machineId, Func<string, bool>? fileExists = null, bool elevated = true, string? packageFamilyName = null) =>
+        Resolve(AppIdentity.Current, homeOverride, executableDirectory, programData, localAppData, machineName, machineId, fileExists, elevated,
+            packageFamilyName);
 
     /// <summary>
     /// Résolution pour un produit donné : dossier %ProgramData%\&lt;<see cref="AppIdentity.DataFolderName"/>&gt; et
     /// fichier témoin <see cref="AppIdentity.PortableMarkerFileName"/> (aucun mode portable s'il est null).
     /// </summary>
     public static AppLayout Resolve(AppIdentity identity, string? homeOverride, string executableDirectory, string programData,
-        string localAppData, string machineName, string? machineId, Func<string, bool>? fileExists = null, bool elevated = true)
+        string localAppData, string machineName, string? machineId, Func<string, bool>? fileExists = null, bool elevated = true,
+        string? packageFamilyName = null)
     {
         fileExists ??= File.Exists;
         var exeDir = Path.TrimEndingDirectorySeparator(executableDirectory);
         var portableHome = identity.PortableMarkerFileName is { } marker && fileExists(Path.Combine(exeDir, marker)) ? exeDir : null;
-        var installedUi = Path.Combine(localAppData, identity.DataFolderName, "ui.json");
+        // Édition Microsoft Store : %LocalAppData%\Packages\<famille>\LocalCache\Local\<produit> (là où Windows range de
+        // toute façon ce que le paquet crée sous %LocalAppData%), visible de l'Explorateur et supprimé avec le paquet.
+        var userData = string.IsNullOrWhiteSpace(packageFamilyName)
+            ? Path.Combine(localAppData, identity.DataFolderName)
+            : AppDistribution.PackageUserDataRoot(localAppData, packageFamilyName, identity.DataFolderName);
+        var installedUi = Path.Combine(userData, "ui.json");
 
         if (!string.IsNullOrWhiteSpace(homeOverride))
         {
@@ -202,8 +211,7 @@ public static class AppPaths
                 portableHome, Path.Combine(root, "ui.json"));
         }
         var installed = Path.Combine(programData, identity.DataFolderName);
-        return new AppLayout(DataLocationMode.Installed, installed, installed, null, installedUi,
-            elevated ? null : Path.Combine(localAppData, identity.DataFolderName));
+        return new AppLayout(DataLocationMode.Installed, installed, installed, null, installedUi, elevated ? null : userData);
     }
 
     /// <summary>
@@ -233,7 +241,8 @@ public static class AppPaths
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Environment.MachineName,
             IsPortableDirectory(exeDir) ? ReadMachineGuidQuietly() : null,
-            elevated: DataProtection.IsElevated);
+            elevated: DataProtection.IsElevated,
+            packageFamilyName: AppDistribution.PackageFamilyName);
     }
 
     /// <summary>MachineGuid de Windows, sans journalisation (le journal dépend lui-même de ces emplacements).</summary>

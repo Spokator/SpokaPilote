@@ -268,6 +268,13 @@ public static class MaintenanceScheduler
             return $"La tâche doit lancer {expectedFileName} (exécutable actuel : {full}).";
         if (Path.GetDirectoryName(full) is { } dir && AppPaths.IsPortableDirectory(dir))
             return portableRefusal ?? $"Copie portable : les tâches planifiées ne sont pas disponibles. Installez {productName} sur le poste.";
+        // Paquet MSIX (édition Microsoft Store) : dossier versionné de C:\Program Files\WindowsApps, remplacé à chaque mise à
+        // jour du paquet ; la tâche SYSTEM serait cassée à la mise à jour suivante. Contrôle par le chemin aussi : un
+        // exécutable du paquet lancé par son chemin n'a pas l'identité du paquet.
+        if (AppDistribution.IsStorePackage || AppDistribution.IsUnderPackageInstallFolder(full))
+            return productName == "SpokaPilote"
+                ? AppDistribution.StoreScheduleRefusal
+                : $"Paquet MSIX ({full}) : les tâches planifiées ne sont pas disponibles. Installez la version classique de {productName}.";
 
         static bool Under(string file, string? folder) =>
             !string.IsNullOrWhiteSpace(folder) &&
@@ -292,6 +299,7 @@ public static class MaintenanceScheduler
 
     public static async Task<(bool Ok, string Message)> EnableAsync(MaintenanceOptions options, string executable, CancellationToken ct = default)
     {
+        if (AppDistribution.IsStorePackage) return (false, AppDistribution.StoreScheduleRefusal);
         if (AppPaths.IsPortable) return (false, PortableRefusal);
         if (ValidateExecutable(executable) is { } error) return (false, error);
         if (!Elevation.IsAdministrator()) return (false, "La création de la tâche planifiée nécessite une console administrateur.");
