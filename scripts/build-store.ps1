@@ -6,12 +6,13 @@
 #   .\scripts\build-store.ps1 -Sign            -> signé avec VOTRE certificat (configuration : docs\SIGNATURE.md),
 #                                                 pour une distribution hors Store ; l'éditeur du paquet = sujet du certificat
 #   .\scripts\build-store.ps1 -Screenshots     -> génère aussi les captures de la fiche Store (dist-store\captures)
-# Aucun SDK Windows requis : makeappx / signtool viennent du paquet NuGet Microsoft.Windows.SDK.BuildTools.
+# Identité par défaut : celle réservée dans Partner Center (Spokator.SpokaPilote, Store ID 9NMM4NTB8H29).
+# Aucun SDK Windows requis : makeappx / makepri / signtool viennent du paquet NuGet Microsoft.Windows.SDK.BuildTools.
 param(
     [ValidateSet("x64", "arm64", "all")] [string]$Arch = "x64",
-    [string]$IdentityName = "Spoka.SpokaPilote",
-    [string]$Publisher = "CN=Spoka",
-    [string]$PublisherDisplayName = "Spoka",
+    [string]$IdentityName = "Spokator.SpokaPilote",
+    [string]$Publisher = "CN=1FBF4454-E4DA-41D2-BBA3-8C9433B84CE4",
+    [string]$PublisherDisplayName = "Spokator",
     [switch]$TestSign,
     [switch]$Sign,
     [switch]$Screenshots,
@@ -26,6 +27,7 @@ if ($TestSign -and $Sign) { throw "Choisissez -TestSign (certificat de test) OU 
 
 [xml]$props = Get-Content "$root\Directory.Build.props"
 $version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version « $version » : trois nombres attendus dans Directory.Build.props (le Store exige x.y.z.0)." }
 $msixVersion = "$version.0" # le 4ᵉ nombre doit rester 0 pour le Store
 Write-Host "Version $msixVersion" -ForegroundColor Cyan
 
@@ -59,8 +61,39 @@ elseif ($TestSign) {
 }
 
 $tools = Get-SdkBuildTools
+if (-not (Test-Path $tools.MakePri)) { throw "makepri.exe introuvable à côté de makeappx.exe ($($tools.MakePri))." }
 $distStore = Join-Path $root "dist-store"
 New-Item -ItemType Directory -Force $distStore | Out-Null
+
+function New-PackageManifest([string]$a) {
+    $m = [System.IO.File]::ReadAllText((Join-Path $root "packaging\AppxManifest.xml"))
+    $m.Replace("__IDENTITY_NAME__", $IdentityName).Replace("__PUBLISHER__", [System.Security.SecurityElement]::Escape($Publisher)).
+        Replace("__PUBLISHER_DISPLAY_NAME__", [System.Security.SecurityElement]::Escape($PublisherDisplayName)).Replace("__VERSION__", $msixVersion).Replace("__ARCH__", $a)
+}
+
+# Index des ressources (resources.pri) : visuels à toutes les échelles et textes du manifeste en français et en anglais.
+# Construit sur un dossier réduit (manifeste, Assets, Strings) : les centaines de fichiers de l'application n'y entrent pas.
+$priStage = Join-Path $distStore "pri"
+if (Test-Path $priStage) { Remove-Item $priStage -Recurse -Force }
+New-Item -ItemType Directory -Force (Join-Path $priStage "Assets") | Out-Null
+Get-ChildItem (Join-Path $root "packaging\Assets") -Filter *.png | Where-Object Name -notlike "StoreListing*" | Copy-Item -Destination (Join-Path $priStage "Assets")
+Copy-Item (Join-Path $root "packaging\Strings") (Join-Path $priStage "Strings") -Recurse
+[System.IO.File]::WriteAllText((Join-Path $priStage "AppxManifest.xml"), (New-PackageManifest "x64"), (New-Object System.Text.UTF8Encoding($false)))
+$priFile = Join-Path $distStore "resources.pri"
+& $tools.MakePri new /pr $priStage /cf (Join-Path $root "packaging\priconfig.xml") /mn (Join-Path $priStage "AppxManifest.xml") /of $priFile /o | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "makepri a échoué (resources.pri)." }
+# Contrôle : chaque visuel et chaque texte « ms-resource: » du manifeste est bien dans l'index, dans les deux langues.
+$dump = Join-Path $priStage "resources.xml"
+& $tools.MakePri dump /if $priFile /of $dump /o | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "makepri dump a échoué." }
+$index = [System.IO.File]::ReadAllText($dump)
+foreach ($name in "Square44x44Logo.png", "Square150x150Logo.png", "Wide310x150Logo.png", "StoreLogo.png", "SplashScreen.png",
+                  "PackageDescription", "AppDescription", "CliDisplayName", "CliDescription") {
+    if ($index -notmatch [regex]::Escape($name)) { throw "resources.pri : « $name » absent de l'index." }
+}
+foreach ($lang in "FR-FR", "EN-US") {
+    if ($index -notmatch "(?i)$lang") { throw "resources.pri : langue $lang absente." }
+}
 $archs = if ($Arch -eq "all") { @("x64", "arm64") } else { @($Arch) }
 $packages = @()
 $first = $true
@@ -77,13 +110,13 @@ foreach ($a in $archs) {
     foreach ($exe in "SpokaPilote.App.exe", "spokapilote.exe") {
         if (-not (Test-Path (Join-Path $layout $exe))) { throw "$exe absent du paquet $a (déclaré dans AppxManifest.xml)." }
     }
+    # Jamais de fichier témoin du mode portable dans le paquet (l'édition Store se croirait portable).
+    if (Test-Path (Join-Path $layout "SpokaPilote.portable")) { throw "SpokaPilote.portable présent dans dist\app-$a : publiez sans -Portable." }
 
-    # 2. Manifeste et visuels.
-    Copy-Item (Join-Path $root "packaging\Assets") (Join-Path $layout "Assets") -Recurse -Force
-    $manifest = Get-Content (Join-Path $root "packaging\AppxManifest.xml") -Raw -Encoding UTF8
-    $manifest = $manifest.Replace("__IDENTITY_NAME__", $IdentityName).Replace("__PUBLISHER__", [System.Security.SecurityElement]::Escape($Publisher)).
-        Replace("__PUBLISHER_DISPLAY_NAME__", [System.Security.SecurityElement]::Escape($PublisherDisplayName)).Replace("__VERSION__", $msixVersion).Replace("__ARCH__", $a)
-    [System.IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding($false)))
+    # 2. Manifeste, visuels et index des ressources (le logo de la fiche Store n'entre pas dans le paquet).
+    Copy-Item (Join-Path $priStage "Assets") (Join-Path $layout "Assets") -Recurse -Force
+    Copy-Item $priFile (Join-Path $layout "resources.pri")
+    [System.IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), (New-PackageManifest $a), (New-Object System.Text.UTF8Encoding($false)))
 
     # 3. Paquet.
     $msix = Join-Path $distStore "SpokaPilote-$version-$a.msix"
@@ -105,6 +138,7 @@ if ($Arch -eq "all") {
     Remove-Item $bundleDir -Recurse -Force
     $packages += $bundle
 }
+Remove-Item $priStage, $priFile -Recurse -Force
 
 # 5. Signature facultative des paquets (jamais pour une soumission au Store : il signe lui-même).
 if ($packageSigning) {

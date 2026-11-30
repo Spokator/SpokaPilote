@@ -97,13 +97,31 @@ foreach ($data in $images) { $bw.Write($data) }
 $bw.Close()
 
 # --- Visuels MSIX / Microsoft Store ---
-Save-Png 44 44   (Join-Path $pkgAssets 'Square44x44Logo.png')
-Save-Png 150 150 (Join-Path $pkgAssets 'Square150x150Logo.png')
-Save-Png 310 150 (Join-Path $pkgAssets 'Wide310x150Logo.png')
-Save-Png 50 50   (Join-Path $pkgAssets 'StoreLogo.png')
-Save-Png 620 300 (Join-Path $pkgAssets 'SplashScreen.png')
+# Chaque visuel du manifeste à toutes les échelles (100, 125, 150, 200, 400 %) ; l'icône de la barre des tâches et du
+# menu Démarrer (Square44x44Logo) aussi aux tailles cibles 16 à 256 px, avec et sans plaque (altform-unplated,
+# altform-lightunplated). scripts\build-store.ps1 indexe ces fichiers dans resources.pri (makepri) : Windows choisit la
+# bonne image selon l'écran ; le manifeste ne cite que le nom de base (Assets\Square44x44Logo.png).
+Get-ChildItem $pkgAssets -Filter *.png | Where-Object Name -notlike 'StoreListing*' | Remove-Item
+$scales = 100, 125, 150, 200, 400
+$visuals = @(
+    @{ Name = 'Square44x44Logo'; W = 44; H = 44 },
+    @{ Name = 'Square150x150Logo'; W = 150; H = 150 },
+    @{ Name = 'Wide310x150Logo'; W = 310; H = 150 },
+    @{ Name = 'StoreLogo'; W = 50; H = 50 },
+    @{ Name = 'SplashScreen'; W = 620; H = 300 }
+)
+foreach ($v in $visuals) {
+    foreach ($s in $scales) {
+        Save-Png ([Math]::Round($v.W * $s / 100)) ([Math]::Round($v.H * $s / 100)) (Join-Path $pkgAssets "$($v.Name).scale-$s.png")
+    }
+}
+foreach ($t in 16, 24, 32, 48, 256) {
+    foreach ($form in '', '_altform-unplated', '_altform-lightunplated') {
+        Save-Png $t $t (Join-Path $pkgAssets "Square44x44Logo.targetsize-$t$form.png")
+    }
+}
+# Logo de la fiche Store (téléversé dans Partner Center, absent du paquet).
 Save-Png 300 300 (Join-Path $pkgAssets 'StoreListing300.png')
-Save-Png 256 256 (Join-Path $pkgAssets 'Square44x44Logo.targetsize-256_altform-unplated.png')
 # --- Images de l'assistant d'installation (Inno Setup : 24 bits, 100 % et 200 %) ---
 $installerDir = Join-Path $root 'installer'
 New-Item -ItemType Directory -Force $installerDir | Out-Null
