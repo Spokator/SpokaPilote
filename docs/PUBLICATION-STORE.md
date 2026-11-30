@@ -111,7 +111,7 @@ Après les essais, sur le poste de construction : supprimez le certificat de tes
 2. **Tarification et disponibilité** : gratuit ; tous marchés (ou France / francophonie d'abord) ; visibilité publique.
 3. **Propriétés** : catégorie **Utilitaires et outils** (sous-catégorie *Outils de PC* / *Utilitaires*) ;
    **URL de politique de confidentialité obligatoire** (application Win32, politique 10.5.1) :
-   <https://spokator.github.io/SpokaPilote/securite.html> (section Confidentialité ; détail :
+   <https://spokator.github.io/SpokaPilote/confidentialite.html> (détail :
    [DONNEES-ET-RGPD.md](DONNEES-ET-RGPD.md)) ; site web et contact du support : la page du projet et ses tickets GitHub.
 4. **Classification par âge** : questionnaire IARC (utilitaire, aucun contenu, aucun échange entre utilisateurs) → 3+.
 5. **Packages** : téléversez `dist-store\SpokaPilote-<version>.msixbundle`. Partner Center vérifie l'identité
@@ -121,9 +121,9 @@ Après les essais, sur le poste de construction : supprimez le certificat de tes
    fichiers `store-*.png` 1600 × 900, nom du PC remplacé par « PC-DEMO »), logo `packaging\Assets\StoreListing300.png`.
    Première phrase de la description (politique 10.1.1 et 10.2.4) : *« Utilitaire de pilotes : analyse le PC et installe,
    à votre demande, les pilotes de Windows Update, du Microsoft Update Catalog et des constructeurs (Dell, HP, Lenovo,
-   Surface, NVIDIA, Intel, AMD). Sans lien avec ces sociétés. »* En anglais : *“Driver utility: scans your PC and, when you
+   Surface, NVIDIA). Sans lien avec ces sociétés. »* En anglais : *“Driver utility: scans your PC and, when you
    ask, installs drivers from Windows Update, the Microsoft Update Catalog and PC/chip manufacturers (Dell, HP, Lenovo,
-   Surface, NVIDIA, Intel, AMD). Not affiliated with these companies.”* Pas de logo de constructeur dans les captures (politique 11.2).
+   Surface, NVIDIA). Not affiliated with these companies.”* Pas de logo de constructeur dans les captures (politique 11.2).
 7. **Options de soumission → Capacités restreintes** : textes ci-dessous (§ 5).
 8. **Options de soumission → Notes pour la certification** : texte ci-dessous (§ 6).
 9. Soumettre. La certification prend généralement de quelques heures à quelques jours ; les capacités restreintes
@@ -137,7 +137,7 @@ Après les essais, sur le poste de construction : supprimez le certificat de tes
 >
 > **allowElevation** — Installing a device driver is a system operation that requires administrator rights. The app
 > always starts without elevation (asInvoker): scanning, searching and reports work for a standard user. Elevation is
-> requested through the standard UAC prompt only when the user explicitly clicks "Relaunch as administrator" / "Install"
+> requested through the standard UAC prompt only when the user explicitly clicks "Restart as administrator" / "Install"
 > (or runs the command-line tool from an administrator console). Only digitally signed drivers from Microsoft (Windows
 > Update, Microsoft Update Catalog) and from PC manufacturers' official catalogs are installed, after their signature and
 > hash are verified; a system restore point and a backup of replaced drivers are made first, and every installation can
@@ -160,14 +160,14 @@ point de restauration, sauvegarde et annulation possible.
 > list of proposed drivers may be short or empty: that is expected (virtual hardware).
 >
 > **What elevation is for.** Only installing drivers (or rolling back an installation) requires administrator rights. The
-> app never elevates by itself: the "Relaunch as administrator" button — also offered when a non-elevated user clicks
+> app never elevates by itself: the "Restart as administrator" button — also offered when a non-elevated user clicks
 > "Install" — shows the standard UAC prompt. No driver is ever installed without an explicit user action (select drivers,
 > click Install, confirm UAC); before installing, the app creates a restore point and backs up the drivers it replaces,
 > and the History page can undo an installation.
 >
 > **What gets installed.** Device drivers only — the declared core function of the product — downloaded from official
 > sources (Windows Update / Microsoft Update Catalog, and the official catalogs of Dell, HP, Lenovo, Microsoft Surface,
-> NVIDIA, Intel, AMD), each verified (digital signature, published hash) before installation. SpokaPilote does not install
+> NVIDIA), each verified (digital signature, published hash) before installation. SpokaPilote does not install
 > any driver or NT service for itself, does not depend on one, and installs no other software. BIOS/firmware updates are
 > only reported by default; they are offered only if the user turns on "Also offer BIOS and firmware updates" in Settings,
 > and then require an extra confirmation.
@@ -194,7 +194,7 @@ point de restauration, sauvegarde et annulation possible.
 >
 > **Ce qui est installé.** Uniquement des pilotes de périphériques — la fonction déclarée du produit — téléchargés depuis
 > les sources officielles (Windows Update / Microsoft Update Catalog et catalogues officiels de Dell, HP, Lenovo,
-> Microsoft Surface, NVIDIA, Intel, AMD) et vérifiés (signature numérique, empreinte publiée) avant installation.
+> Microsoft Surface et NVIDIA) et vérifiés (signature numérique, empreinte publiée) avant installation.
 > SpokaPilote n'installe aucun pilote ni service NT pour lui-même, n'en dépend pas, et n'installe aucun autre logiciel. Le
 > BIOS et les firmwares sont seulement signalés par défaut ; ils ne sont proposés que si l'utilisateur coche « Proposer
 > aussi les mises à jour de BIOS et de firmware » dans les Paramètres, avec une confirmation supplémentaire.
