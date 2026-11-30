@@ -46,7 +46,7 @@
 
   <Applications>
     <!-- Application graphique -->
-    <Application Id="SpokaPilote" Executable="SpokaPilote.App.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="SpokaPilote" Executable="SpokaPilote.App.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="SpokaPilote"
         Description="ms-resource:AppDescription"
@@ -61,17 +61,9 @@
         </uap:DefaultTile>
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
-    </Application>
-
-    <!-- Ligne de commande : « spokapilote » disponible dans tout terminal (alias d'exécution) -->
-    <Application Id="SpokaPiloteCli" Executable="spokapilote.exe" EntryPoint="Windows.FullTrustApplication" desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
-      <uap:VisualElements
-        DisplayName="ms-resource:CliDisplayName"
-        Description="ms-resource:CliDescription"
-        BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
+      <!-- Ligne de commande : « spokapilote » dans tout terminal (alias d'exécution de l'application principale, en mode
+           console). Pas de seconde application sans entrée au menu Démarrer : le Store la refuse comme « application
+           headless » (AppListEntry="none", dérogation HeadlessAppBypass requise). -->
       <Extensions>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="spokapilote.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:AppExecutionAlias desktop4:Subsystem="console">
@@ -80,6 +72,7 @@
         </uap5:Extension>
       </Extensions>
     </Application>
+
   </Applications>
 
   <Capabilities>
