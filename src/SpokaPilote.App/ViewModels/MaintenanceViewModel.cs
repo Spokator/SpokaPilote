@@ -12,10 +12,11 @@ public sealed class MaintenanceViewModel : ObservableObject
     public MaintenanceViewModel(MainViewModel shell)
     {
         Shell = shell;
-        EnableScheduleCommand = new RelayCommand(EnableScheduleAsync, () => !Shell.IsBusy);
+        // Édition Microsoft Store : aucune tâche planifiée SYSTEM (voir Core.Infrastructure.AppDistribution).
+        EnableScheduleCommand = new RelayCommand(EnableScheduleAsync, () => !Shell.IsBusy && !Shell.IsStoreEdition);
         DisableScheduleCommand = new RelayCommand(DisableScheduleAsync, () => !Shell.IsBusy && ScheduleExists);
         RunScheduleNowCommand = new RelayCommand(RunScheduleNowAsync, () => !Shell.IsBusy && ScheduleExists);
-        EnableAgentCommand = new RelayCommand(EnableAgentAsync, () => !Shell.IsBusy);
+        EnableAgentCommand = new RelayCommand(EnableAgentAsync, () => !Shell.IsBusy && !Shell.IsStoreEdition);
         DisableAgentCommand = new RelayCommand(DisableAgentAsync, () => !Shell.IsBusy);
         OpenConsoleCommand = new RelayCommand(() => MainViewModel.OpenPath(Shell.Settings.ServerUrl!), () => IsConsoleConfigured);
         _ = RefreshScheduleStatusAsync();

@@ -161,8 +161,14 @@
                         <TextBlock Style="{StaticResource CardTitle}" Text="À propos et mises à jour" />
                         <TextBlock Margin="0,4,0,0" Text="{Binding VersionText, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource Secondary}" Text="Pilotes de confiance, depuis les sources officielles uniquement." />
+                        <TextBlock Style="{StaticResource Secondary}" Text="{Binding EditionText, Mode=OneWay}" />
                         <WrapPanel Margin="0,12,0,0">
-                            <Button Content="Rechercher une mise à jour" Command="{Binding CheckUpdateCommand}" Margin="0,0,8,8" />
+                            <Button Content="Rechercher une mise à jour" Command="{Binding CheckUpdateCommand}" Margin="0,0,8,8"
+                                    Visibility="{Binding Shell.IsNotStoreEdition, Converter={StaticResource BoolToVisibility}}" />
+                            <!-- Édition Microsoft Store : mises à jour par le Store (règles du Store), jamais depuis GitHub. -->
+                            <Button Content="Ouvrir dans le Store" Command="{Binding Shell.OpenStoreCommand}" Margin="0,0,8,8"
+                                    ToolTip="Fiche de SpokaPilote dans le Microsoft Store (mises à jour : Microsoft Store › Bibliothèque)"
+                                    Visibility="{Binding Shell.IsStoreEdition, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Mettre à jour" Style="{DynamicResource AccentButtonStyle}" Command="{Binding Shell.InstallUpdateCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding Shell.HasInstallerUpdate, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Télécharger sur la clé" Style="{DynamicResource AccentButtonStyle}" Command="{Binding Shell.DownloadPortableUpdateCommand}" Margin="0,0,8,8"

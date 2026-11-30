@@ -144,6 +144,7 @@ public sealed class SettingsViewModel : ObservableObject
     // ------------------------------------------------------------------ à propos et mise à jour
 
     public string VersionText => Shell.AppVersionLabel;
+    public string EditionText => Shell.EditionText;
     private string _updateStatus = "";
     public string UpdateStatusText { get => _updateStatus; private set => Set(ref _updateStatus, value); }
     public RelayCommand CheckUpdateCommand { get; }
@@ -153,7 +154,8 @@ public sealed class SettingsViewModel : ObservableObject
         UpdateStatusText = Loc.T("Recherche d'une nouvelle version...");
         var ok = await Shell.CheckForUpdateAsync();
         // Échec, limitation GitHub ou version non installable : message de la source configurée (UpdateSource).
-        UpdateStatusText = Shell.HasUpdate ? Shell.UpdateLabel
+        UpdateStatusText = Shell.IsStoreEdition ? Shell.LastUpdateCheckMessage
+            : Shell.HasUpdate ? Shell.UpdateLabel
             : ok && !Shell.UpdateBlocked ? Loc.T("✓ Vous avez la dernière version.")
             : Shell.LastUpdateCheckMessage.Length > 0 ? Shell.LastUpdateCheckMessage
             : Loc.T("Vérification impossible (pas d'accès à GitHub). Réessayez plus tard.");

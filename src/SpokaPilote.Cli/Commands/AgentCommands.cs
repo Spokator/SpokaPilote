@@ -31,6 +31,11 @@ internal static partial class Program
                 return await AgentRunAsync(a, ct);
             case "enable" or "activer":
             {
+                if (AppDistribution.IsStorePackage)
+                {
+                    WriteLine(AppDistribution.StoreScheduleRefusal, ConsoleColor.Yellow);
+                    return ExitError;
+                }
                 if (AppPaths.IsPortable)
                 {
                     WriteLine(MaintenanceScheduler.PortableRefusal, ConsoleColor.Red);
@@ -277,6 +282,9 @@ internal static partial class Program
 
             case AgentJobTypes.SelfUpdate:
             {
+                // Édition Microsoft Store : le Store met SpokaPilote à jour ; la tâche réussit sans rien installer.
+                if (AppDistribution.IsStorePackage)
+                    return (new AgentJobResult(true, ExitOk, AppDistribution.StoreRemoteUpdateMessage), null);
                 if (AppPaths.IsPortable)
                     return (new AgentJobResult(false, ExitError, "Mode portable : la mise à jour automatique n'est pas disponible (aucun installeur n'est lancé depuis une clé USB)."), null);
                 var current = UpdateChecker.CurrentVersion;

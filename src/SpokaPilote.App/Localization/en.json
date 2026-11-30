@@ -731,5 +731,17 @@
   "Intune, WSUS ou une stratégie de groupe gèrent peut-être déjà les pilotes de ce poste. Par défaut, SpokaPilote les respecte : il n'installe pas ce que ces outils excluent ou bloquent, et dit pourquoi.": "Intune, WSUS or a group policy may already manage this PC's drivers. By default, SpokaPilote respects them: it does not install what these tools exclude or block, and says why.",
   "Respecter la gestion des pilotes de l'entreprise (Intune, WSUS, stratégies de groupe)": "Respect company driver management (Intune, WSUS, group policies)",
   "Décoché : la gestion est seulement signalée et SpokaPilote installe quand même. Les restrictions d'installation de périphériques restent appliquées : Windows les impose.": "Unchecked: management is only reported and SpokaPilote installs anyway. Device installation restrictions still apply: Windows enforces them.",
-  "Sans effet quand l'entreprise fait passer les pilotes par WSUS et que sa gestion est respectée (voir « Gestion des pilotes par l'entreprise »)": "No effect when the company delivers drivers through WSUS and its management is respected (see “Company driver management”)"
+  "Sans effet quand l'entreprise fait passer les pilotes par WSUS et que sa gestion est respectée (voir « Gestion des pilotes par l'entreprise »)": "No effect when the company delivers drivers through WSUS and its management is respected (see “Company driver management”)",
+
+  // ---------------------------------------------------------------- édition Microsoft Store (4.2.1)
+  "Édition Microsoft Store : les mises à jour sont installées par le Microsoft Store.": "Microsoft Store edition: updates are installed by the Microsoft Store.",
+  "Édition Microsoft Store : les mises à jour de SpokaPilote sont installées par le Microsoft Store (automatiquement, ou depuis Microsoft Store > Bibliothèque).": "Microsoft Store edition: SpokaPilote updates are installed by the Microsoft Store (automatically, or from Microsoft Store > Library).",
+  "Copie portable.": "Portable copy.",
+  "Édition classique (installeur).": "Classic edition (installer).",
+  "Ouvrir dans le Store": "Open in the Store",
+  "Fiche de SpokaPilote dans le Microsoft Store (mises à jour : Microsoft Store › Bibliothèque)": "SpokaPilote's page in the Microsoft Store (updates: Microsoft Store › Library)",
+  "Non disponible dans l'édition Microsoft Store : le Store installe SpokaPilote pour chaque utilisateur, dans un dossier qui change à chaque mise à jour, qu'une tâche du compte système ne peut pas lancer de façon fiable. Pour entretenir un parc (maintenance planifiée, agent de la console), installez l'édition classique (installeur, Intune, GPO, winget).": "Not available in the Microsoft Store edition: the Store installs SpokaPilote for each user, in a folder that changes with every update, which a system-account task cannot launch reliably. To maintain a fleet (scheduled maintenance, console agent), install the classic edition (installer, Intune, GPO, winget).",
+  "Déploiement sur un parc": "Fleet deployment",
+  "Guide de déploiement de l'édition classique (docs/DEPLOIEMENT-ENTREPRISE.md)": "Deployment guide for the classic edition (docs/DEPLOIEMENT-ENTREPRISE.md)",
+  "Non disponible dans l'édition Microsoft Store (l'agent est une tâche planifiée du compte système). Pour piloter ce poste depuis la console, installez l'édition classique.": "Not available in the Microsoft Store edition (the agent is a system-account scheduled task). To manage this PC from the console, install the classic edition."
 }

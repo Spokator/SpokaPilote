@@ -625,6 +625,14 @@ internal static partial class Program
     private static async Task<int> SelfUpdateAsync(Args a, CancellationToken ct)
     {
         var current = UpdateChecker.CurrentVersion;
+        if (AppDistribution.IsStorePackage)
+        {
+            // Règles du Microsoft Store : les mises à jour passent par le Store. Rien n'est vérifié, téléchargé ni lancé.
+            WriteLine($"Version (édition Microsoft Store) : {current.ToString(3)}", ConsoleColor.White);
+            WriteLine(AppDistribution.StoreUpdateMessage, ConsoleColor.Cyan);
+            WriteLine($"Fiche du Store : {AppDistribution.StoreProductUri}", ConsoleColor.Gray);
+            return ExitOk;
+        }
         WriteLine($"Version {(AppPaths.IsPortable ? "portable" : "installée")} : {current.ToString(3)}", ConsoleColor.White);
         WriteLine($"Source des mises à jour : {UpdateChecker.DescribeSource(Settings.Load())}", ConsoleColor.Gray);
         var result = await UpdateChecker.CheckForUpdatesAsync(current, automatic: false, ct);
@@ -743,7 +751,10 @@ internal static partial class Program
                 settings.Save();
                 break;
         }
+        WriteLine($"Édition : {AppDistribution.Describe()} [{AppDistribution.ChannelName}]", AppDistribution.IsStorePackage ? ConsoleColor.Cyan : ConsoleColor.Gray);
         WriteLine(AppPaths.Describe(), AppPaths.IsPortable ? ConsoleColor.Cyan : ConsoleColor.Gray);
+        if (AppPaths.Layout.UserRoot is { } userRoot)
+            WriteLine($"Données de cet utilisateur (sans élévation) : {userRoot}", ConsoleColor.Gray);
         if (AppPaths.Layout.Mode == DataLocationMode.Portable)
             WriteLine($"Données de ce poste (journaux, historique, sauvegardes) : {AppPaths.MachineRoot}", ConsoleColor.Gray);
         if (AppPaths.IsPortable)
@@ -1165,6 +1176,12 @@ internal static partial class Program
               Archive SpokaPilote-Portable-<version>-<arch>.zip : données dans <clé>\SpokaPilote\Data (un dossier par
               poste pour journaux, historique et sauvegardes), dépôt <clé>\SpokaPilote\Depot utilisé automatiquement ;
               pas de tâche planifiée ; « self-update » télécharge l'archive portable vérifiée au lieu de l'installeur.
+
+            ÉDITION MICROSOFT STORE (paquet MSIX, voir docs/PUBLICATION-STORE.md)
+              Mises à jour par le Microsoft Store (« self-update » l'indique et s'arrête) ; pas de tâche planifiée
+              (maintenance, agent) : pour un parc, installeur classique (docs/DEPLOIEMENT-ENTREPRISE.md). Données
+              sans élévation : %LocalAppData%\Packages\Spokator.SpokaPilote_…\LocalCache\Local\SpokaPilote
+              (supprimées avec le paquet) ; en administrateur : %ProgramData%\SpokaPilote, comme l'édition classique.
 
             Codes de sortie : 0 OK · 1 erreur · 2 échec partiel · 3010 redémarrage requis
             Journaux : %ProgramData%\SpokaPilote\Logs (console non administrateur : %LocalAppData%\SpokaPilote\Logs ;
