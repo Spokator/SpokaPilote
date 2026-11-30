@@ -20,6 +20,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandled;
         // Lancée en administrateur : dossier de données protégé avant tout usage (contrôle rapide en temps normal).
         DataProtection.OnStartup();
+        Log.Debug($"Interface démarrée : {AppDistribution.Describe()}, {(DataProtection.IsElevated ? "élevée" : "sans élévation")} ({Environment.ProcessPath}).");
         base.OnStartup(e);
     }
 

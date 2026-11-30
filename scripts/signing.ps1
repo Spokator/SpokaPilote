@@ -43,7 +43,7 @@ function Get-NuGetToolPackage([string]$Id, [string]$Folder) {
     return $dest
 }
 
-# makeappx.exe et signtool.exe (x64) du paquet NuGet Microsoft.Windows.SDK.BuildTools : aucun SDK Windows à installer.
+# makeappx.exe, makepri.exe et signtool.exe (x64) du paquet NuGet Microsoft.Windows.SDK.BuildTools : aucun SDK Windows à installer.
 function Get-SdkBuildTools {
     $dir = Get-NuGetToolPackage "Microsoft.Windows.SDK.BuildTools" "sdk-buildtools"
     $makeappx = Get-ChildItem $dir -Recurse -Filter makeappx.exe | Where-Object FullName -match '\\x64\\' | Select-Object -First 1
@@ -51,6 +51,7 @@ function Get-SdkBuildTools {
     [pscustomobject]@{
         MakeAppx = $makeappx.FullName
         SignTool = Join-Path $makeappx.DirectoryName "signtool.exe"
+        MakePri  = Join-Path $makeappx.DirectoryName "makepri.exe"
     }
 }
 

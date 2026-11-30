@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Manifeste MSIX de SpokaPilote.
-  Avant la soumission au Microsoft Store, remplacez Identity/Name, Identity/Publisher et PublisherDisplayName
-  par les valeurs fournies par Partner Center (Produit > Identité du produit). scripts\build-store.ps1 le fait :
-    .\scripts\build-store.ps1 -Arch all -IdentityName "12345Editeur.SpokaPilote" -Publisher "CN=XXXXXXXX-XXXX-..." -PublisherDisplayName "Votre nom"
+  Manifeste MSIX de SpokaPilote (édition Microsoft Store). scripts\build-store.ps1 remplace les jetons __...__ :
+    .\scripts\build-store.ps1 -Arch all -IdentityName Spokator.SpokaPilote -Publisher "CN=1FBF4454-E4DA-41D2-BBA3-8C9433B84CE4" -PublisherDisplayName Spokator
+  (valeurs de Partner Center > Gestion des produits > Identité du produit ; ce sont aussi les valeurs par défaut du script).
+  Textes « ms-resource:... » : packaging\Strings\<langue>\Resources.resw ; visuels à toutes les échelles : packaging\Assets,
+  indexés dans resources.pri (packaging\priconfig.xml).
+
+  Fichiers et registre (vérifié sur Microsoft Learn, « Understanding how packaged desktop apps run on Windows ») :
+  - ce que le paquet crée sous %LocalAppData% est rangé par Windows dans %LocalAppData%\Packages\<famille>\LocalCache ;
+    SpokaPilote y écrit directement (AppDistribution.PackageUserDataRoot) : visible de l'Explorateur, supprimé avec le paquet ;
+  - %ProgramData%\SpokaPilote (exécutions élevées) n'est pas virtualisé : écritures réelles, protégées par DataProtection ;
+  - HKCU serait virtualisé, HKLM non : SpokaPilote n'écrit dans aucun des deux.
+  Aucune option de virtualisation (desktop6:FileSystemWriteVirtualization, unvirtualizedResources) n'est donc nécessaire.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap5 desktop4 rescap">
+  IgnorableNamespaces="uap uap5 desktop4 rescap">
 
   <Identity Name="__IDENTITY_NAME__"
             Publisher="__PUBLISHER__"
@@ -23,13 +30,15 @@
     <DisplayName>SpokaPilote</DisplayName>
     <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Pilotes de confiance pour tout le poste et les imprimantes d'entreprise, depuis les sources officielles uniquement.</Description>
+    <Description>ms-resource:PackageDescription</Description>
   </Properties>
 
+  <!-- Windows 10 1809 (17763, minimum de SpokaPilote) à Windows 11 25H2 (26200, version testée). -->
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26200.0" />
   </Dependencies>
 
+  <!-- Français (langue par défaut) et anglais : interface, textes du manifeste et fiche Store dans les deux langues. -->
   <Resources>
     <Resource Language="fr-FR" />
     <Resource Language="en-US" />
@@ -40,11 +49,16 @@
     <Application Id="SpokaPilote" Executable="SpokaPilote.App.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="SpokaPilote"
-        Description="Pilotes de confiance : analyse, téléchargement depuis les sources officielles et installation."
+        Description="ms-resource:AppDescription"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="SpokaPilote">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
     </Application>
@@ -52,8 +66,8 @@
     <!-- Ligne de commande : « spokapilote » disponible dans tout terminal (alias d'exécution) -->
     <Application Id="SpokaPiloteCli" Executable="spokapilote.exe" EntryPoint="Windows.FullTrustApplication" desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
-        DisplayName="SpokaPilote (ligne de commande)"
-        Description="Analyse et installation de pilotes en ligne de commande, pour les scripts de déploiement."
+        DisplayName="ms-resource:CliDisplayName"
+        Description="ms-resource:CliDescription"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
@@ -70,10 +84,12 @@
 
   <Capabilities>
     <Capability Name="internetClient" />
+    <!-- Console centrale de l'entreprise et cache de pilotes sur le réseau local. -->
     <Capability Name="privateNetworkClientServer" />
-    <!-- Application de bureau complète (WMI, pnputil, Windows Update Agent). -->
+    <!-- Restreinte : application de bureau (WPF + ligne de commande) : WMI, Windows Update Agent, pnputil. -->
     <rescap:Capability Name="runFullTrust" />
-    <!-- Installation de pilotes et d'imprimantes : élévation UAC à la demande (« Relancer en administrateur »). -->
+    <!-- Restreinte : installation de pilotes, à la demande de l'utilisateur seulement (« Relancer en administrateur ») ;
+         l'application démarre toujours sans élévation (asInvoker). -->
     <rescap:Capability Name="allowElevation" />
   </Capabilities>
 </Package>

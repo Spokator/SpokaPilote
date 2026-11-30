@@ -55,8 +55,9 @@ public sealed class MainViewModel : ObservableObject
         RestoreQuarantineCommand = new RelayCommand(RestoreQuarantine, () => !IsBusy);
         OpenUrlCommand = new RelayCommand(p => { if (p is string url) OpenPath(url); return Task.CompletedTask; });
         NavigateCommand = new RelayCommand(p => { if (p is string key) Navigate(key); return Task.CompletedTask; });
-        InstallUpdateCommand = new RelayCommand(InstallUpdateAsync, () => !IsBusy && AvailableUpdate is not null && !IsPortable);
-        DownloadPortableUpdateCommand = new RelayCommand(DownloadPortableUpdateAsync, () => !IsBusy && AvailableUpdate is not null && IsPortable);
+        InstallUpdateCommand = new RelayCommand(InstallUpdateAsync, () => !IsBusy && AvailableUpdate is not null && !IsPortable && !IsStoreEdition);
+        DownloadPortableUpdateCommand = new RelayCommand(DownloadPortableUpdateAsync, () => !IsBusy && AvailableUpdate is not null && IsPortable && !IsStoreEdition);
+        OpenStoreCommand = new RelayCommand(() => { OpenPath(AppDistribution.StoreProductUri); return Task.CompletedTask; });
         OpenReleasePageCommand = new RelayCommand(() => { OpenPath(AvailableUpdate?.ReleaseUrl ?? Core.Online.UpdateChecker.ReleasesPage); return Task.CompletedTask; });
         RestartCommand = new RelayCommand(RestartComputer, () => !IsBusy);
 
@@ -323,9 +324,27 @@ public sealed class MainViewModel : ObservableObject
     }
     public bool HasUpdate => AvailableUpdate is not null;
     /// <summary>Version installée : mise à jour par l'installeur (bandeau « Mettre à jour »).</summary>
-    public bool HasInstallerUpdate => HasUpdate && !IsPortable;
+    public bool HasInstallerUpdate => HasUpdate && !IsPortable && !IsStoreEdition;
     /// <summary>Mode portable : jamais d'installeur, téléchargement vérifié de l'archive portable sur la clé.</summary>
-    public bool HasPortableUpdate => HasUpdate && IsPortable;
+    public bool HasPortableUpdate => HasUpdate && IsPortable && !IsStoreEdition;
+
+    /// <summary>
+    /// Édition Microsoft Store (paquet MSIX) : mises à jour par le Store (jamais d'installeur GitHub), pas de tâche
+    /// planifiée SYSTEM (maintenance, agent). Voir <see cref="AppDistribution"/>.
+    /// </summary>
+    public bool IsStoreEdition { get; } = AppDistribution.IsStorePackage;
+    public bool IsNotStoreEdition => !IsStoreEdition;
+    /// <summary>Ouvre la fiche de SpokaPilote dans l'application Microsoft Store.</summary>
+    public RelayCommand OpenStoreCommand { get; }
+    /// <summary>Guide de déploiement sur un parc (édition classique), proposé par l'édition Microsoft Store.</summary>
+    public string FleetDeploymentGuide => AppDistribution.FleetDeploymentGuide;
+    /// <summary>Édition, en une phrase (Paramètres › À propos).</summary>
+    public string EditionText => AppDistribution.Channel switch
+    {
+        DistributionChannel.Store => Loc.T("Édition Microsoft Store : les mises à jour sont installées par le Microsoft Store."),
+        DistributionChannel.Portable => Loc.T("Copie portable."),
+        _ => Loc.T("Édition classique (installeur)."),
+    };
     public string UpdateLabel => AvailableUpdate is null ? "" : Loc.F("SpokaPilote {0} est disponible.", AvailableUpdate.Version.ToString(3));
     public RelayCommand InstallUpdateCommand { get; }
     public RelayCommand DownloadPortableUpdateCommand { get; }
@@ -344,6 +363,14 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     public async Task<bool> CheckForUpdateAsync(bool automatic = false)
     {
+        if (IsStoreEdition)
+        {
+            // Règles du Microsoft Store : aucune source interrogée, aucun bandeau ; le Store met l'application à jour.
+            LastUpdateCheckMessage = Loc.T(AppDistribution.StoreUpdateMessage);
+            UpdateBlocked = false;
+            AvailableUpdate = null;
+            return true;
+        }
         try
         {
             var result = await Core.Online.UpdateChecker.CheckForUpdatesAsync(Core.Online.UpdateChecker.CurrentVersion, automatic);
@@ -452,7 +479,7 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            Process.Start(ElevatedRelaunchStartInfo());
             Application.Current.Shutdown();
         }
         catch (System.ComponentModel.Win32Exception)
@@ -460,6 +487,15 @@ public sealed class MainViewModel : ObservableObject
             // L'utilisateur a refusé l'élévation UAC.
         }
     }
+
+    /// <summary>
+    /// Relance élevée. Édition Microsoft Store : activation de l'application du paquet (shell:AppsFolder\famille!SpokaPilote,
+    /// capacité allowElevation), ce qui garde l'identité du paquet ; sinon l'exécutable lui-même.
+    /// </summary>
+    internal static ProcessStartInfo ElevatedRelaunchStartInfo() =>
+        AppDistribution.PackageFamilyName is { } family
+            ? new ProcessStartInfo($@"shell:AppsFolder\{family}!SpokaPilote") { UseShellExecute = true, Verb = "runas" }
+            : new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" };
 
     // ------------------------------------------------------------------ configuration mise en quarantaine
 

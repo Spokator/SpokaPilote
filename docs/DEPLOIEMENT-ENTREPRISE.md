@@ -307,12 +307,15 @@ En SYSTEM (Intune, RMM), `winget` n'est pas dans le PATH : il se trouve sous
 dernière version publiée et ne configure rien : faites suivre `Install-SpokaPilote.ps1 -ConfigureOnly …`. Pour un parc,
 le kit (version figée, empreinte vérifiée, anneaux) reste préférable.
 
-## 8. MSIX
+## 8. MSIX et édition Microsoft Store
 
-Le paquet MSIX sert à la publication dans le Microsoft Store ([PUBLICATION-STORE.md](PUBLICATION-STORE.md)). Il n'est
-pas conseillé pour un parc géré : l'agent et la maintenance planifiée sont des tâches SYSTEM qui lancent l'exécutable
-par son chemin, or celui d'une application MSIX change à chaque mise à jour (dossier versionné sous `WindowsApps`).
-Déployez l'installeur classique avec le kit.
+Le paquet MSIX est l'**édition Microsoft Store** ([PUBLICATION-STORE.md](PUBLICATION-STORE.md)) : un poste à la fois,
+mises à jour par le Store. Il ne convient pas à un parc géré : l'agent et la maintenance planifiée sont des tâches SYSTEM
+qui lancent l'exécutable par son chemin, or celui d'une application MSIX change à chaque mise à jour (dossier versionné
+sous `WindowsApps`, installé pour chaque utilisateur ; SYSTEM n'a pas accès aux alias d'exécution d'un utilisateur).
+L'édition Store refuse donc `schedule enable` et `agent enable` (et l'interface les remplace par une explication), et
+ne se met jamais à jour elle-même. Déployez l'installeur classique avec le kit ; les deux éditions peuvent cohabiter sur
+un poste et partagent `%ProgramData%\SpokaPilote`.
 
 ## 9. Configuration commune
 

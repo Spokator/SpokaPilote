@@ -18,6 +18,11 @@ internal static partial class Program
         {
             case "enable" or "activer":
             {
+                if (AppDistribution.IsStorePackage)
+                {
+                    WriteLine(AppDistribution.StoreScheduleRefusal, ConsoleColor.Yellow);
+                    return ExitError;
+                }
                 if (AppPaths.IsPortable)
                 {
                     WriteLine(MaintenanceScheduler.PortableRefusal, ConsoleColor.Red);

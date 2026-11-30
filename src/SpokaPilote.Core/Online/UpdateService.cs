@@ -17,6 +17,8 @@ public enum UpdateCheckStatus
     Deferred,
     /// <summary>Vérification impossible (source injoignable, mal configurée).</summary>
     Failed,
+    /// <summary>Édition Microsoft Store : les mises à jour viennent du Store, aucune source n'est interrogée.</summary>
+    ManagedByStore,
 }
 
 /// <summary>Résultat d'une vérification : état, mise à jour éventuelle et message prêt à afficher.</summary>

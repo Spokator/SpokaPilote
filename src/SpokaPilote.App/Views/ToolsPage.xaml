@@ -57,6 +57,15 @@
                     <app:Glyph DockPanel.Dock="Left" Style="{StaticResource ToolGlyph}" Text="&#xE823;" />
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Maintenance planifiée" />
+                        <!-- Édition Microsoft Store : pas de tâche SYSTEM (dossier du paquet versionné, propre à chaque utilisateur). -->
+                        <StackPanel Margin="0,2,0,0" Visibility="{Binding Shell.IsStoreEdition, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource Secondary}"
+                                       Text="Non disponible dans l'édition Microsoft Store : le Store installe SpokaPilote pour chaque utilisateur, dans un dossier qui change à chaque mise à jour, qu'une tâche du compte système ne peut pas lancer de façon fiable. Pour entretenir un parc (maintenance planifiée, agent de la console), installez l'édition classique (installeur, Intune, GPO, winget)." />
+                            <Button Content="Déploiement sur un parc" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                    Command="{Binding Shell.OpenUrlCommand}" CommandParameter="{Binding Shell.FleetDeploymentGuide}"
+                                    ToolTip="Guide de déploiement de l'édition classique (docs/DEPLOIEMENT-ENTREPRISE.md)" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Shell.IsNotStoreEdition, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,12"
                                    Text="Une tâche Windows (compte système) entretient ce poste seule, même sans session ouverte. Choisissez quand et quoi, puis « Activer »." />
                         <WrapPanel>
@@ -81,6 +90,7 @@
                                     AutomationProperties.Name="Désactiver la maintenance planifiée" />
                         </WrapPanel>
                         <TextBlock Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="{Binding ScheduleStatusText, Mode=OneWay}" />
+                        </StackPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -235,11 +245,15 @@
                                 <TextBlock FontWeight="SemiBold" Text="Agent : actions demandées par la console" />
                                 <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,10"
                                            Text="L'agent vérifie toutes les 15 minutes si la console a demandé une action pour ce poste (analyse, installation des pilotes manquants, imprimantes, annulation, mise à jour). Aucune autre commande n'est possible. La connexion à la console doit être réglée d'abord." />
-                                <WrapPanel>
+                                <TextBlock Style="{StaticResource Secondary}" Margin="0,0,0,10"
+                                           Visibility="{Binding Shell.IsStoreEdition, Converter={StaticResource BoolToVisibility}}"
+                                           Text="Non disponible dans l'édition Microsoft Store (l'agent est une tâche planifiée du compte système). Pour piloter ce poste depuis la console, installez l'édition classique." />
+                                <WrapPanel Visibility="{Binding Shell.IsNotStoreEdition, Converter={StaticResource BoolToVisibility}}">
                                     <Button Content="Activer l'agent" Command="{Binding EnableAgentCommand}" Margin="0,0,8,0" />
                                     <Button Content="Désactiver l'agent" Command="{Binding DisableAgentCommand}" />
                                 </WrapPanel>
-                                <TextBlock Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="{Binding AgentStatusText, Mode=OneWay}" />
+                                <TextBlock Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="{Binding AgentStatusText, Mode=OneWay}"
+                                           Visibility="{Binding Shell.IsNotStoreEdition, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

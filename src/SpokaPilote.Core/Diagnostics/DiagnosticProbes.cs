@@ -22,7 +22,11 @@ public static class DiagnosticProbes
     {
         var layout = AppPaths.Layout;
         var identity = AppIdentity.Current;
-        var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), identity.DataFolderName);
+        var localAppDataRoot = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // Édition Microsoft Store : dossier réel du paquet (ce que le paquet écrit sous %LocalAppData% y est rangé).
+        var localAppData = AppDistribution.PackageFamilyName is { } family
+            ? AppDistribution.PackageUserDataRoot(localAppDataRoot, family, identity.DataFolderName)
+            : Path.Combine(localAppDataRoot, identity.DataFolderName);
         var writableRoot = layout.UserRoot ?? layout.Root;
         var writableMachineRoot = layout.UserRoot ?? layout.MachineRoot;
 
@@ -107,6 +111,7 @@ public static class DiagnosticProbes
         sb.AppendLine($"Démarré depuis        : {TimeSpan.FromMilliseconds(Environment.TickCount64):d\\ \\j\\ hh\\ \\h\\ mm\\ \\m\\i\\n}");
         sb.AppendLine($".NET                  : {RuntimeInformation.FrameworkDescription}");
         sb.AppendLine($"Exécutable            : {Environment.ProcessPath}");
+        sb.AppendLine($"Édition               : {AppDistribution.Describe()} [{AppDistribution.ChannelName}]");
         sb.AppendLine($"Protection des données: {(DataProtection.Enforced ? "appliquée (exécution élevée)" : "non appliquée par ce processus")}{(DataProtection.UnprotectedLocation ? " — emplacement sans ACL" : "")}");
         foreach (var drive in new[] { Path.GetPathRoot(Environment.SystemDirectory), Path.GetPathRoot(AppPaths.Layout.Root) }.Distinct(StringComparer.OrdinalIgnoreCase))
         {

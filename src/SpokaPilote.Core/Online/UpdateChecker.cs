@@ -107,6 +107,8 @@ public static class UpdateChecker
     /// </summary>
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(Version current, bool automatic = false, CancellationToken ct = default)
     {
+        // Édition Microsoft Store : aucune source n'est interrogée, le Store met l'application à jour (règles du Store).
+        if (AppDistribution.IsStorePackage) return StoreManaged;
         var settings = Settings.Load();
         UpdateSourceConfig config;
         try
@@ -120,9 +122,19 @@ public static class UpdateChecker
         return await CreateService(config, settings).CheckAsync(current, automatic, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Résultat de toute vérification dans l'édition Microsoft Store (<see cref="UpdateCheckStatus.ManagedByStore"/>).</summary>
+    public static UpdateCheckResult StoreManaged => new(UpdateCheckStatus.ManagedByStore, null, AppDistribution.StoreUpdateMessage) { Source = "Microsoft Store" };
+
+    /// <summary>Refus de tout téléchargement ou lancement d'installeur dans l'édition Microsoft Store.</summary>
+    private static void RefuseInStoreEdition()
+    {
+        if (AppDistribution.IsStorePackage) throw new InvalidOperationException(AppDistribution.StoreUpdateMessage);
+    }
+
     /// <summary>Source configurée, en une ligne (« spokapilote config », « server status ») ; le message d'erreur si elle est invalide.</summary>
     public static string DescribeSource(Settings settings)
     {
+        if (AppDistribution.IsStorePackage) return "Microsoft Store (édition Microsoft Store : UpdateSource est ignoré)";
         try
         {
             return UpdateSourceConfig.From(settings).Describe();
@@ -296,6 +308,7 @@ public static class UpdateChecker
 
     internal static Task<string> DownloadAsync(UpdateInfo update, IProgress<double>? progress, HttpClient client, CancellationToken ct, ConsoleCache? console = null)
     {
+        RefuseInStoreEdition();
         if (AppPaths.IsPortable)
             throw new InvalidOperationException("Mode portable : l'installeur n'est pas téléchargé (utilisez l'archive portable).");
         if (update.TrustProblem is { } problem) throw new UpdateIntegrityException(problem);
@@ -313,6 +326,7 @@ public static class UpdateChecker
     /// </summary>
     public static Task<string> DownloadPortableAsync(UpdateInfo update, string folder, IProgress<double>? progress, CancellationToken ct = default)
     {
+        RefuseInStoreEdition();
         if (update.TrustProblem is { } problem) throw new UpdateIntegrityException(problem);
         if (update.PortableUrl is null)
             throw new UpdateIntegrityException($"La version {update.Version.ToString(3)} ne publie pas d'archive portable pour {HostArchitecture} : voir {update.ReleaseUrl}.");
@@ -621,6 +635,8 @@ public static class UpdateChecker
     /// </summary>
     public static void LaunchInstaller(UpdateInfo update, string installerPath, bool relaunch)
     {
+        // Édition Microsoft Store : jamais d'installeur classique (il s'installerait à côté du paquet).
+        RefuseInStoreEdition();
         if (AppPaths.IsPortable)
             throw new InvalidOperationException("Mode portable : l'installeur n'est jamais lancé depuis une copie portable.");
         if (update.TrustProblem is { } trust) throw new UpdateIntegrityException(trust);
