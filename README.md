@@ -32,6 +32,12 @@ poste** (F5), puis **Installer N pilotes**. La note de santé (A à E) et l'éta
 va bien. Le reste — liste détaillée des pilotes, périphériques en erreur et réparation guidée, historique et
 annulation, outils avancés — est à une page de distance (Ctrl+1 à Ctrl+6).
 
+Ou depuis le **Microsoft Store** : [SpokaPilote](https://apps.microsoft.com/detail/9NMM4NTB8H29)
+(`winget install 9NMM4NTB8H29 --source msstore`), mis à jour par le Store, sans avertissement SmartScreen. Cette
+édition sert un poste à la fois : la maintenance planifiée et l'agent de la console (tâches du compte système) n'y
+sont pas disponibles ; pour un parc, prenez l'installeur classique (ci-dessous). Les deux éditions partagent la même
+configuration (`%ProgramData%\SpokaPilote`). → [docs/PUBLICATION-STORE.md](docs/PUBLICATION-STORE.md)
+
 ### 2. Avec la clé USB du technicien
 Extrayez `SpokaPilote-Portable-<version>-x64.zip` sur une clé, rangez-y vos pilotes (`<clé>\SpokaPilote\Depot`, par
 exemple les packs officiels Dell / HP / Lenovo / Surface de vos modèles). Sur n'importe quel PC : rien à installer,

@@ -1,5 +1,31 @@
 # Journal des versions
 
+## 4.2.1 — 30/11/2026
+
+**Édition Microsoft Store**
+
+SpokaPilote arrive dans le Microsoft Store (ID `9NMM4NTB8H29`) : installation en un clic, mises à jour par le Store,
+plus d'avertissement SmartScreen. L'application sait désormais qu'elle tourne depuis un paquet MSIX et s'y adapte :
+- **Mises à jour par le Store uniquement** (règle du Store) : aucune vérification sur GitHub, jamais d'installeur
+  classique lancé à côté du paquet. *Paramètres › À propos* l'indique et propose « Ouvrir dans le Store » ;
+  `spokapilote self-update` l'explique et rend le code 0 ; une tâche distante « mise à jour » demandée par la console
+  réussit avec le message « mise à jour gérée par le Microsoft Store ».
+- **Un poste à la fois** : la maintenance planifiée et l'agent de la console (tâches du compte système) ne sont pas
+  disponibles. Le Store installe l'application pour chaque utilisateur, dans un dossier qui change à chaque mise à
+  jour : une tâche SYSTEM ne pourrait pas la lancer de façon fiable. L'interface l'explique et renvoie vers l'édition
+  classique pour les parcs ([docs/DEPLOIEMENT-ENTREPRISE.md](docs/DEPLOIEMENT-ENTREPRISE.md)) ; `schedule enable` et
+  `agent enable` refusent avec la même explication.
+- **Données** : sans élévation, dans le dossier du paquet (`%LocalAppData%\Packages\Spokator.SpokaPilote_…\LocalCache\Local\SpokaPilote`,
+  ouvrable depuis l'Explorateur, supprimé avec l'application) ; en administrateur, `%ProgramData%\SpokaPilote`
+  protégé comme dans l'édition classique (historique, sauvegardes, annulation). Les deux éditions peuvent cohabiter.
+- **Relance en administrateur** par l'application du paquet : l'édition reste reconnue une fois élevée.
+- L'édition (`store`, `installer` ou `portable`) est affichée par `config show`, le diagnostic et *À propos*.
+- Paquet : visuels à toutes les échelles d'affichage, textes en français et en anglais, lot x64 + ARM64
+  (`scripts\build-store.ps1 -Arch all`). Procédure de soumission et notes de certification :
+  [docs/PUBLICATION-STORE.md](docs/PUBLICATION-STORE.md).
+
+Rien ne change pour l'installeur classique ni pour la copie portable.
+
 ## 4.2.0 — 30/11/2026
 
 Angles morts des très grands parcs, trouvés lors d'une revue de conception : cette version les ferme.

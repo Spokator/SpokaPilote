@@ -8,7 +8,7 @@ Docker de la console et site web ; procédure de publication d'une version et de
 | **GitHub Releases** | `SpokaPilote-Setup-<version>.exe` (x64) et `SpokaPilote-Installer-<version>-arm64.exe` | `.\scripts\release.ps1` |
 | **Mise à jour automatique** | les postes installés proposent la nouvelle version (vérification taille + SHA-256) | automatique dès la Release |
 | **winget** | `winget install Spoka.SpokaPilote` | manifestes générés par `release.ps1`, **soumission manuelle** (ci-dessous) |
-| **Microsoft Store** | installation et mises à jour par le Store, sans avertissement SmartScreen | [PUBLICATION-STORE.md](PUBLICATION-STORE.md) |
+| **Microsoft Store** | édition Store (ID `9NMM4NTB8H29`) : installation et mises à jour par le Store, sans avertissement SmartScreen ; un poste à la fois (pas de tâche planifiée) | `.\scripts\build-store.ps1 -Arch all`, soumission dans Partner Center : [PUBLICATION-STORE.md](PUBLICATION-STORE.md) |
 | **Console centrale** | image Docker `ghcr.io/spokator/spokapilote-server:<version>` et `:latest` | GitHub Actions, à chaque tag `vX.Y.Z` |
 | **Site web** | <https://spokator.github.io/SpokaPilote/> (présentation, documentation, téléchargement) | GitHub Actions, à chaque modification de `site/` ou `docs/` sur `main` |
 
