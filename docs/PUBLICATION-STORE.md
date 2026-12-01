@@ -267,3 +267,28 @@ Constat utile : sur Windows 11, un exécutable du paquet lancé directement par 
 reçoit lui aussi l'identité du paquet (édition Store reconnue). Le refus des tâches planifiées par le chemin reste une
 seconde barrière. Non testé en VM : la tâche distante `self-update` (aucune console dans la VM ; couverte par le code et
 le message commun), l'ARM64 (aucune machine ARM64), WACK (non installé ; à passer par Partner Center).
+
+## Historique de certification
+
+- **30/11/2026** : première soumission. Paquet refusé à l'envoi (« headless app » : la ligne de commande était une seconde
+  application invisible) ; corrigé en alias d'exécution de l'application principale.
+- **01/12/2026** : SpokaPrint ayant vu `allowElevation` refusée (politique 10.6.3), certification de SpokaPilote annulée et
+  resoumise le jour même avec la justification détaillée ci-dessous, avant tout verdict.
+- Si le refus est confirmé : retirer `allowElevation` et faire réaliser les opérations administrateur par un outil
+  système lancé avec l'invite UAC (pnputil, PowerShell), ou présenter l'édition Store comme analyse seule.
+
+Champ « Why do you need allowElevation » (500 caractères max) :
+
+> Windows reserves driver installation to administrators (pnputil /add-driver, Windows Update Agent install, restore points): no less-privileged API exists. The app runs asInvoker; scan, download and hash/signature checks run unelevated. UAC is requested only when the user clicks Install or undoes an installation. Restore point, backup and rollback for every install. Full details and our assurance statement in the certification notes. Support: https://github.com/Spokator/SpokaPilote/issues
+
+Ajout aux notes de certification (page « Additional Testing Information ») :
+
+```text
+ALLOWELEVATION - EXPANDED JUSTIFICATION
+1. Why it is required. Installing a device driver is the product's core function, and Windows reserves it to administrators: adding a package to the driver store (pnputil /add-driver /install), installing a driver update through the Windows Update Agent API, running a manufacturer's signed driver package, creating the System Restore point and exporting the drivers that will be replaced (pnputil /export-driver). There is no less-privileged Windows API for any of these.
+2. Alternatives explored. (a) Unelevated: Windows denies all of the above. (b) Relying on Windows Update alone: it cannot target a missing driver from the PC manufacturer's catalog, which is why users turn to unsafe "driver updater" sites. (c) A background NT service or SYSTEM scheduled task: rejected for the Store edition (none is installed), as it would be a permanent elevated component. (d) On-demand elevation of the app through the standard UAC prompt is the least privileged working option, and the user approves every elevation.
+3. Least privilege. The app runs asInvoker. Scan, search, download and verification all run unelevated. Elevation is requested only when the user selects drivers and clicks "Install" (or undoes an installation from History) and accepts "Restart as administrator"; never at startup, never in the background.
+4. Safeguards. HTTPS only, official hosts only (Windows Update, Microsoft Update Catalog, Dell, HP, Lenovo, Microsoft Surface, NVIDIA). Each file must match its published hash and carry a valid digital signature from an approved publisher; the driver must declare the device's exact hardware ID, architecture and Windows version. Manufacturer command lines are validated: only the downloaded installer or files from its own package can run. Drivers known to cause blue screens are blocked; BIOS updates are never offered by default. A restore point and a backup come before every installation, and every installation can be undone. When elevated, %ProgramData%\SpokaPilote is restricted to administrators so a standard user cannot plant files for the elevated process.
+5. What is written while elevated: the Windows driver store and device configuration (pnputil, Windows Update Agent, signed manufacturer driver packages), a System Restore point, and %ProgramData%\SpokaPilote (logs, cache, driver backups, history). Nothing else.
+6. Assurance. We, Spokator, confirm that allowElevation is and will be used only to install, back up and roll back device drivers at the user's explicit request, writing only to the locations in point 5. No telemetry, no ads, no other software installed. Support: https://github.com/Spokator/SpokaPilote/issues - website: https://spokator.github.io/SpokaPilote/
+```
