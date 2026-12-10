@@ -13,21 +13,20 @@ PackageUrl: https://spokator.github.io/SpokaPilote/
 License: MIT
 LicenseUrl: https://github.com/Spokator/SpokaPilote/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Spokator
-ShortDescription: Les bons pilotes pour tout le poste et les imprimantes d'entreprise, depuis les sources officielles uniquement.
+ShortDescription: Les bons pilotes pour tout le poste, depuis les sources officielles uniquement, vérifiés et réversibles.
 Description: |-
   SpokaPilote inventorie le poste, identifie chaque composant par son identifiant matériel exact et va chercher le pilote
   chez Microsoft (Windows Update, Microsoft Update Catalog), chez le constructeur du PC (Dell, HP, Lenovo) ou chez NVIDIA.
   Chaque pilote est vérifié (domaine officiel en HTTPS, empreinte, signature numérique, compatibilité réelle) avant
-  installation, avec point de restauration, sauvegarde et annulation en un clic. SpokaPilote configure aussi les
-  imprimantes et copieurs réseau et remonte l'état du parc dans une console centrale auto-hébergée.
-  Interface graphique et commande « spokapilote » pour les scripts de déploiement.
+  installation, avec point de restauration, sauvegarde et annulation en un clic. Pour un parc, une console centrale
+  auto-hébergée (facultative) suit l'état des postes. Interface en français et en anglais, et commande « spokapilote »
+  pour les scripts de déploiement. Pour les imprimantes d'entreprise : SpokaPrint (Spoka.SpokaPrint).
 Moniker: spokapilote
 Tags:
 - pilotes
 - drivers
-- imprimantes
-- printers
 - windows-update
+- bios
 - parc-informatique
 - deploiement
 - administration

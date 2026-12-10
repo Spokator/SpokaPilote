@@ -13,18 +13,18 @@ PackageUrl: https://github.com/Spokator/SpokaPilote
 License: MIT
 LicenseUrl: https://github.com/Spokator/SpokaPilote/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Spokator
-ShortDescription: Trusted drivers for the whole PC and for business printers, from official sources only.
+ShortDescription: The right drivers for the whole PC, from official sources only, verified and reversible.
 Description: |-
   SpokaPilote inventories the PC, identifies each device by its exact hardware ID and fetches the driver from Microsoft
   (Windows Update, Microsoft Update Catalog), from the PC manufacturer (Dell, HP, Lenovo) or from NVIDIA. Every driver is
   verified (official HTTPS domain, hash, digital signature, real hardware compatibility) before installation, with a
-  restore point, a backup and one-click rollback. It also sets up network printers and copiers and reports the state of
-  the fleet to a self-hosted central console. The user interface is in French; a "spokapilote" command is provided for
-  deployment scripts.
+  restore point, a backup and one-click rollback. For a fleet, an optional self-hosted central console tracks every PC.
+  English and French user interface, plus a "spokapilote" command for deployment scripts. For business printers, see
+  SpokaPrint (Spoka.SpokaPrint).
 Tags:
 - drivers
-- printers
 - windows-update
+- bios
 - device-management
 - fleet-management
 - sysadmin
