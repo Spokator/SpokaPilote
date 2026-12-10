@@ -27,6 +27,11 @@ d'une Release (d'où le nom `Installer` pour l'ARM64), les versions récentes ch
    version dans `packaging\winget\<version>\` (adresses et empreintes SHA-256 des fichiers publiés) et les commite.
 3. L'image Docker de la console est publiée automatiquement par GitHub Actions (onglet **Actions** du dépôt).
 
+**Ou par GitHub Actions** (construction vérifiable, obligatoire pour la signature par SignPath) : onglet **Actions →
+Release → Run workflow**. Sans l'option *publier*, le run construit seulement les fichiers (artefact « version-construite »,
+avec `SHA256SUMS.txt`) ; avec *publier*, il crée la Release comme `release.ps1`. Vérifié le 10/12/2026 sur les agents
+GitHub (SpokaPilote et SpokaPrint).
+
 ## winget : soumettre une version (quand vous le décidez)
 
 winget est le gestionnaire de paquets intégré à Windows. Une fois SpokaPilote accepté, n'importe qui peut l'installer

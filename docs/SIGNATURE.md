@@ -246,7 +246,8 @@ tests → publish.ps1 (x64, arm64) → artefact → SignPath « programmes » (a
 
 **Activer, une fois la candidature acceptée** :
 
-1. Candidature sur [signpath.org/apply](https://signpath.org/apply) (nom, prénom et adresse électronique du mainteneur :
+1. Candidature sur [signpath.org/apply](https://signpath.org/apply), textes prêts : [CANDIDATURE-SIGNPATH.md](CANDIDATURE-SIGNPATH.md)
+   (nom, prénom et adresse électronique du mainteneur :
    compte SignPath créé à son nom). Authentification à deux facteurs active sur GitHub et sur SignPath.
 2. Dans SignPath : projet relié au *Trusted Build System GitHub.com*, application GitHub SignPath installée sur le dépôt ;
    configurations d'artefact `programmes.xml` et `installeurs.xml` importées avec ces slugs ; politique de signature
