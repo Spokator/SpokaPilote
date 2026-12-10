@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de signature de code — SpokaPilote et SpokaPrint</title>
+<meta name="description" content="Code signing policy de SpokaPilote et SpokaPrint : qui construit, relit et approuve les versions signées, comment vérifier une signature, confidentialité.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{ROOT}}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ROOT}}assets/style.css">
+<script src="{{ROOT}}assets/site.js" defer></script>
+</head>
+<body data-page="signature">
+<!--#header-->
+<main id="contenu">
+
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Code signing policy</p>
+    <h1>Politique de signature de code</h1>
+    <p class="lead">Applications <strong>SpokaPilote</strong> et <strong>SpokaPrint</strong> (Windows), logiciels libres sous
+      licence MIT, développés par Spokator.</p>
+    <p><strong>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by
+      <a href="https://signpath.org">SignPath Foundation</a>.</strong></p>
+    <p class="section-intro">État actuel : la demande de signature gratuite auprès de la SignPath Foundation est en
+      préparation. Tant qu'elle n'est pas acceptée, les installeurs publiés ne sont pas signés (voir « Vérifier un
+      fichier » ci-dessous). Cette page s'applique à toute version signée.</p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>1. Ce qui est signé</h2>
+    <ul class="checklist">
+      <li>Les programmes et bibliothèques construits à partir de nos dépôts : <code>SpokaPilote.App.exe</code>,
+        <code>spokapilote.exe</code>, <code>SpokaPilote.*.dll</code>, <code>SpokaPrint.App.exe</code>,
+        <code>spokaprint.exe</code>, <code>SpokaPrint.*.dll</code>.</li>
+      <li>Les installeurs publiés sur GitHub : <code>SpokaPilote-Setup-&lt;version&gt;.exe</code>,
+        <code>SpokaPilote-Installer-&lt;version&gt;-arm64.exe</code>, <code>SpokaPrint-Setup-&lt;version&gt;.exe</code>,
+        <code>SpokaPrint-Installer-&lt;version&gt;-arm64.exe</code>.</li>
+      <li>Rien d'autre : le runtime .NET et les bibliothèques Microsoft gardent la signature de Microsoft ; aucun fichier
+        d'un autre projet n'est signé avec ce certificat.</li>
+    </ul>
+
+    <h2>2. Comment une version est construite et signée</h2>
+    <p>Chaque version signée est construite <strong>par GitHub Actions</strong>, sur des agents hébergés par GitHub, à
+      partir du code source public des dépôts
+      <a href="https://github.com/Spokator/SpokaPilote">Spokator/SpokaPilote</a> et
+      <a href="https://github.com/Spokator/SpokaPrint">Spokator/SpokaPrint</a> (scripts de construction et configuration de
+      l'intégration continue compris). SignPath vérifie l'origine de chaque fichier avant de le signer, et chaque demande
+      de signature est <strong>approuvée à la main</strong>. Aucun fichier construit sur un poste de travail n'est signé.</p>
+
+    <h2>3. Rôles de l'équipe (team roles)</h2>
+    <ul class="checklist">
+      <li><strong>Committers and reviewers</strong> (auteurs et relecteurs) :
+        <a href="https://github.com/Spokator">Spokator</a>, propriétaire des deux dépôts. Toute contribution extérieure
+        (demande d'ajout) est relue par un membre de l'équipe avant d'être intégrée.</li>
+      <li><strong>Approvers</strong> (approbation de chaque signature) : <a href="https://github.com/Spokator">Spokator</a>.</li>
+      <li>Tous les membres utilisent l'authentification à deux facteurs sur GitHub et sur SignPath.</li>
+    </ul>
+
+    <h2>4. Confidentialité (privacy policy)</h2>
+    <p>Les programmes n'envoient aucune donnée à l'éditeur : ni télémétrie, ni compte, ni publicité. Ils ne contactent que
+      les sources officielles de pilotes, GitHub pour les mises à jour, et, seulement si l'organisation qui les déploie le
+      configure, son propre serveur. Détails : <a href="{{ROOT}}confidentialite.html">politique de confidentialité</a> et,
+      pour les organisations, <a href="{{ROOT}}docs/donnees-et-rgpd.html">Données et RGPD</a>.</p>
+    <p><em>This program will not transfer any information to other networked systems unless specifically requested by
+      the user or the person installing or operating it</em>, except the requests to official driver sources and to
+      GitHub (update check) described in the privacy policy.</p>
+
+    <h2>5. Installation et désinstallation</h2>
+    <p>Les installeurs affichent ce qu'ils installent et proposent la désinstallation standard de Windows
+      (Paramètres → Applications) ; l'installation silencieuse pour un parc est documentée. Aucune modification du système
+      (pilote, imprimante, réglage) n'est faite sans action de l'utilisateur ou configuration explicite de son
+      organisation.</p>
+
+    <h2 id="verifier">6. Vérifier un fichier</h2>
+    <p>Clic droit sur le fichier → <strong>Propriétés → Signatures numériques</strong> : le signataire doit être
+      « SignPath Foundation » et la signature valide. En PowerShell :</p>
+    <pre><code>Get-AuthenticodeSignature .\SpokaPilote-Setup-&lt;version&gt;.exe | Format-List Status, SignerCertificate
+Get-FileHash .\SpokaPilote-Setup-&lt;version&gt;.exe -Algorithm SHA256</code></pre>
+    <p>L'empreinte SHA-256 doit être égale à celle affichée sur la page de la version GitHub. En cas de doute sur un
+      fichier signé avec ce certificat : <a href="https://github.com/Spokator/SpokaPilote/security/policy">signalez-le</a>
+      ou écrivez à SignPath (support@signpath.io).</p>
+    <p class="section-intro">English summary: SpokaPilote and SpokaPrint releases are built from public source by GitHub
+      Actions and signed through SignPath.io with a certificate issued to SignPath Foundation, after manual approval of
+      each release by the project owner (Spokator), who also authors and reviews all changes. No data is sent to the
+      publisher; see the privacy policy above.</p>
+  </div>
+</section>
+
+</main>
+<!--#footer-->
+</body>
+</html>

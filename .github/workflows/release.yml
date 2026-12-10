@@ -1,26 +1,23 @@
-# EXEMPLE INACTIF — publication d'une version signée par SignPath (https://signpath.io ; offre gratuite de la
-# SignPath Foundation pour les logiciels libres). Ce fichier n'est PAS dans .github/workflows : GitHub ne l'exécute pas.
+# Construction des versions par GitHub Actions (agents hébergés par GitHub), à partir du code public de ce dépôt.
 #
-# Pour l'activer (voir docs/SIGNATURE.md, « SignPath ») :
-#   1. projet SignPath créé et relié au « Trusted Build System GitHub.com », application GitHub SignPath installée ;
-#   2. deux configurations d'artefact importées dans le projet : packaging/signpath/programmes.xml (slug « programmes »)
-#      et packaging/signpath/installeurs.xml (slug « installeurs ») ;
-#   3. secret du dépôt SIGNPATH_API_TOKEN (utilisateur « submitter ») ; variables du dépôt SIGNPATH_ORGANIZATION_ID,
-#      SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG (ex. « release-signing ») ;
-#   4. copie de ce fichier dans .github/workflows/release-signpath.yml.
-# Tant que la variable SIGNPATH_ORGANIZATION_ID n'existe pas, le job est ignoré (aucun échec).
-#
-# Déroulé : tests → programmes publiés sans signature → SignPath signe les .exe/.dll de SpokaPilote (approbation
-# manuelle dans SignPath) → installeurs et archives portables construits avec ces fichiers signés → SignPath signe les
-# installeurs (seconde approbation) → scripts/release.ps1 -SkipBuild -RequireSignature publie la Release.
-# Limite : le désinstalleur (unins000.exe), produit par Inno Setup pendant la compilation, n'est pas signé.
-name: Release signée (SignPath)
+# - Sans SignPath configuré : construit installeurs et archives portables NON signés et les garde en artefact du run
+#   (construction vérifiable) ; avec « publier », crée la Release comme scripts/release.ps1 sur un PC.
+# - Avec SignPath (SignPath Foundation, gratuit pour les logiciels libres) : dès que la variable du dépôt
+#   SIGNPATH_ORGANIZATION_ID existe (et SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG, secret SIGNPATH_API_TOKEN), les
+#   programmes puis les installeurs sont signés par SignPath, chaque demande étant approuvée à la main dans SignPath,
+#   et la publication exige des signatures valides. Configurations d'artefact : packaging/signpath/*.xml.
+# Voir docs/SIGNATURE.md (§ 6) et https://spokator.github.io/SpokaPilote/signature.html (code signing policy).
+name: Release
 
 on:
   workflow_dispatch:
     inputs:
-      draft:
-        description: "Publier en brouillon"
+      publier:
+        description: "Créer la Release GitHub (sinon : construction seule, fichiers en artefact du run)"
+        type: boolean
+        default: false
+      brouillon:
+        description: "Release en brouillon"
         type: boolean
         default: true
 
@@ -34,11 +31,11 @@ concurrency:
 
 jobs:
   release:
-    if: vars.SIGNPATH_ORGANIZATION_ID != ''
     runs-on: windows-latest # SignPath Foundation : agents hébergés par GitHub obligatoires
-    timeout-minutes: 330 # 6 h au plus sur un agent GitHub
+    timeout-minutes: 330
     env:
       GH_TOKEN: ${{ github.token }}
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -60,6 +57,7 @@ jobs:
           ./scripts/publish.ps1 -Arch arm64 -SkipTests
 
       - name: Programmes à signer
+        if: env.SIGNPATH == 'true'
         id: app
         uses: actions/upload-artifact@v7
         with:
@@ -70,6 +68,7 @@ jobs:
           retention-days: 1
 
       - name: Signature des programmes (SignPath)
+        if: env.SIGNPATH == 'true'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -82,11 +81,14 @@ jobs:
           wait-for-completion-timeout-in-seconds: 7200 # approbation manuelle : 2 h au plus
           output-artifact-directory: dist # remplace dist/app-x64 et dist/app-arm64 par les fichiers signés
 
-      - name: Installeurs et archives portables (programmes signés repris tels quels)
+      - name: Installeurs et archives portables
         shell: pwsh
-        run: ./scripts/build-installer.ps1 -SkipTests -SkipPublish -RequireSignature
+        run: |
+          if ($env:SIGNPATH -eq 'true') { ./scripts/build-installer.ps1 -SkipTests -SkipPublish -RequireSignature }
+          else { ./scripts/build-installer.ps1 -SkipTests -SkipPublish }
 
       - name: Installeurs à signer
+        if: env.SIGNPATH == 'true'
         id: setup
         uses: actions/upload-artifact@v7
         with:
@@ -97,6 +99,7 @@ jobs:
           retention-days: 1
 
       - name: Signature des installeurs (SignPath)
+        if: env.SIGNPATH == 'true'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -110,12 +113,31 @@ jobs:
           output-artifact-directory: dist
 
       - name: Vérification des signatures
+        if: env.SIGNPATH == 'true'
         shell: pwsh
         run: ./scripts/signing-check.ps1 -Path dist/SpokaPilote-Setup-*.exe, dist/SpokaPilote-Installer-*-arm64.exe, dist/app-x64/SpokaPilote*.exe
 
+      - name: Empreintes SHA-256
+        shell: pwsh
+        run: Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Tee-Object dist/SHA256SUMS.txt
+
+      - name: Fichiers construits (artefact du run)
+        uses: actions/upload-artifact@v7
+        with:
+          name: version-construite
+          path: |
+            dist/SpokaPilote-Setup-*.exe
+            dist/SpokaPilote-Installer-*-arm64.exe
+            dist/SpokaPilote-Portable-*.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
       - name: Release GitHub
+        if: inputs.publier
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          ./scripts/release.ps1 -SkipBuild -RequireSignature -Draft:$${{ inputs.draft }}
+          $options = @{ SkipBuild = $true; Draft = [bool]::Parse('${{ inputs.brouillon }}') }
+          if ($env:SIGNPATH -eq 'true') { $options.RequireSignature = $true }
+          ./scripts/release.ps1 @options

@@ -116,6 +116,15 @@ utilisez désormais [SpokaPrint](https://github.com/Spokator/SpokaPrint).
 - [Signature de code](docs/SIGNATURE.md) · [Distribution / winget](docs/DISTRIBUTION.md) · [Microsoft Store](docs/PUBLICATION-STORE.md)
 - Site : https://spokator.github.io/SpokaPilote/
 
+## Code signing policy
+
+Signature de code gratuite : *Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org)* (demande en cours ; tant qu'elle n'est pas acceptée, les installeurs ne sont
+pas signés). Les versions signées sont construites par GitHub Actions depuis ce dépôt et chaque signature est approuvée à
+la main. Auteurs, relecteurs et approbateurs : [Spokator](https://github.com/Spokator). Confidentialité : aucune donnée
+envoyée à l'éditeur ([politique de confidentialité](https://spokator.github.io/SpokaPilote/confidentialite.html)).
+Politique complète : [https://spokator.github.io/SpokaPilote/signature.html](https://spokator.github.io/SpokaPilote/signature.html).
+
 ## Architecture
 
 ```

@@ -32,7 +32,7 @@ Montants et délais indicatifs (fin 2026) : **vérifiez-les auprès du fournisse
 
 | Option | Coût | Identité exigée | Mise en place | Éditeur affiché | SmartScreen | Où a lieu la signature |
 |---|---|---|---|---|---|---|
-| **Microsoft Store** ([PUBLICATION-STORE.md](PUBLICATION-STORE.md)) | compte développeur gratuit (particulier) | compte Microsoft, vérification légère | quelques jours (certification de l'application) | votre nom de développeur | **aucun avertissement** : le Store signe le paquet | Microsoft (Store) |
+| **Microsoft Store** ([PUBLICATION-STORE.md](PUBLICATION-STORE.md)) — **refusé** pour SpokaPilote et SpokaPrint (décembre 2026 : le Store n'accepte pas d'application qui exige l'élévation) | compte développeur gratuit (particulier) | compte Microsoft, vérification légère | quelques jours (certification de l'application) | votre nom de développeur | **aucun avertissement** : le Store signe le paquet | Microsoft (Store) |
 | **Azure Artifact Signing** (ex-« Trusted Signing ») | ≈ 10 $ / mois (offre *Basic*, 5 000 signatures) | entreprise de l'UE, du Royaume-Uni, des États-Unis ou du Canada (ancienneté vérifiable exigée) ; particuliers : États-Unis et Canada seulement | identité validée par Microsoft : de quelques heures à quelques jours ; configuration : 1 h | **votre** raison sociale | réputation attachée à l'identité validée (elle survit au renouvellement des certificats) ; se construit avec les téléchargements | sur votre PC de construction ou en CI (`signtool` + bibliothèque Azure) |
 | **SignPath Foundation** (logiciels libres) | **gratuit** | aucune pour vous : **la fondation est l'éditeur** ; projet libre (licence OSI, MIT ici), maintenu, déjà publié, règles d'équipe et MFA | candidature examinée par la fondation (jours à semaines), puis 1 h de configuration | **« SignPath Foundation »** (pas votre nom) | réputation du certificat de la fondation, partagée par de nombreux projets (à constater, non garanti) | dans le service SignPath, appelé par GitHub Actions ; **chaque version est approuvée à la main** |
 | **Certificat OV** (Sectigo, DigiCert, SSL.com, Certum…) | ≈ 200 à 500 € / an ; Certum « Open Source » : quelques dizaines d'euros | particulier ou entreprise (pièces d'identité, registre du commerce) | 1 à 10 jours, plus l'envoi de la clé USB | votre nom ou raison sociale | réputation attachée au certificat : à reconstruire à chaque nouveau certificat | sur votre PC (clé USB) ou un HSM cloud du fournisseur |
@@ -55,7 +55,7 @@ Ce qu'il faut savoir sur SmartScreen :
 **En pratique** : pour une entreprise de l'UE, **Azure Artifact Signing** est le plus simple et le moins cher, et le nom
 affiché est le vôtre. Pour un projet personnel hors États-Unis / Canada, **SignPath Foundation** (gratuit, mais
 l'éditeur affiché est la fondation et chaque version passe par une approbation) ou un **certificat OV** Certum « Open
-Source ». Dans tous les cas, publiez aussi sur le **Store** pour les utilisateurs qui l'acceptent.
+Source ». Le Store n'est pas une option ici (élévation refusée), sauf peut-être en soumettant l'installeur classique **signé** (produit « MSI or EXE app »).
 
 ---
 
@@ -222,40 +222,42 @@ liée depuis l'accueil et la page de téléchargement, qui contient :
 L'éditeur affiché par Windows et par SmartScreen sera **« SignPath Foundation »**, pas votre nom. Pour un paquet MSIX
 hors Store, l'éditeur du manifeste doit être le sujet de ce certificat.
 
-**Ce qui est prêt dans le dépôt** (inactif tant que vous ne l'activez pas) :
+**Choix du projet (décembre 2026)** : SignPath Foundation, seule option gratuite pour un particulier en France (Azure
+Artifact Signing n'accepte que les entreprises de l'UE ayant trois ans d'existence, et les particuliers des États-Unis
+et du Canada). Page publique exigée par la fondation : <https://spokator.github.io/SpokaPilote/signature.html>
+(*Code signing policy*), liée depuis l'accueil, la page de téléchargement, les README et les notes de chaque Release.
+
+**Ce qui est en place dans le dépôt** :
 
 | Fichier | Rôle |
 |---|---|
-| `packaging\signpath\release-signpath.yml` | workflow d'exemple, **hors** de `.github\workflows` (donc jamais exécuté) ; job ignoré tant que la variable `SIGNPATH_ORGANIZATION_ID` n'existe pas |
+| `.github\workflows\release.yml` | **Release construite par GitHub Actions** (Actions → *Release* → *Run workflow*). Sans SignPath : installeurs et archives non signés, gardés en artefact du run (option *publier* pour créer la Release). Avec SignPath configuré : signature des programmes puis des installeurs, approuvée à la main, et publication refusée sans signature valide |
 | `packaging\signpath\programmes.xml` | configuration d'artefact « programmes » : `SpokaPilote*.exe` et `SpokaPilote*.dll` de `app-x64\` et `app-arm64\` |
 | `packaging\signpath\installeurs.xml` | configuration d'artefact « installeurs » : `SpokaPilote-Setup-*.exe`, `SpokaPilote-Installer-*-arm64.exe` |
-| `build-installer.ps1 -SkipPublish`, `release.ps1 -SkipBuild` | reprennent les fichiers signés par SignPath au lieu de reconstruire |
+| `build-installer.ps1 -SkipPublish`, `release.ps1 -SkipBuild` | reprennent les fichiers déjà construits (et signés par SignPath) au lieu de reconstruire |
 
-**Le changement de workflow** : aujourd'hui la Release est construite et publiée depuis un PC (`release.ps1`). Avec
-SignPath, elle est construite **par GitHub Actions**, en deux passes de signature (les programmes, puis les
-installeurs qui les contiennent, car Inno Setup compresse les fichiers et SignPath ne peut pas signer à l'intérieur) :
+Déroulé avec SignPath (deux passes, car Inno Setup compresse les fichiers et SignPath ne peut pas signer à l'intérieur) :
 
 ```text
-tests → publish.ps1 (x64, arm64, sans signature) → artefact → SignPath « programmes » (approbation) → dist\app-* signés
-      → build-installer.ps1 -SkipPublish -RequireSignature (installeurs + archives portables avec les programmes signés)
-      → artefact → SignPath « installeurs » (approbation) → signing-check.ps1 -Path → release.ps1 -SkipBuild -RequireSignature
+tests → publish.ps1 (x64, arm64) → artefact → SignPath « programmes » (approbation) → dist\app-* signés
+      → build-installer.ps1 -SkipPublish -RequireSignature → artefact → SignPath « installeurs » (approbation)
+      → signing-check.ps1 -Path → release.ps1 -SkipBuild -RequireSignature
 ```
 
-**Activer** :
+**Activer, une fois la candidature acceptée** :
 
-1. Candidature sur [signpath.org](https://signpath.org) ; une fois acceptée, dans SignPath : projet créé, relié au
-   *Trusted Build System GitHub.com*, application GitHub SignPath installée sur le dépôt ; configurations d'artefact
-   `programmes.xml` et `installeurs.xml` importées avec ces slugs ; politique de signature « release-signing ».
-2. Dans le dépôt GitHub : secret `SIGNPATH_API_TOKEN` (utilisateur SignPath ayant le droit de soumettre) ; variables
-   `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`.
-3. Copiez `packaging\signpath\release-signpath.yml` dans `.github\workflows\`, commitez, puis lancez **Actions →
-   Release signée (SignPath) → Run workflow** (en brouillon la première fois).
-4. Approuvez les deux demandes dans SignPath ; vérifiez la Release (§ 7) avant de la rendre publique.
+1. Candidature sur [signpath.org/apply](https://signpath.org/apply) (nom, prénom et adresse électronique du mainteneur :
+   compte SignPath créé à son nom). Authentification à deux facteurs active sur GitHub et sur SignPath.
+2. Dans SignPath : projet relié au *Trusted Build System GitHub.com*, application GitHub SignPath installée sur le dépôt ;
+   configurations d'artefact `programmes.xml` et `installeurs.xml` importées avec ces slugs ; politique de signature
+   « release-signing ».
+3. Dans le dépôt GitHub : secret `SIGNPATH_API_TOKEN` ; variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`,
+   `SIGNPATH_POLICY_SLUG`. Le workflow *Release* signe dès lors automatiquement.
+4. Lancer *Release* (brouillon la première fois), approuver les deux demandes dans SignPath, vérifier la Release (§ 7)
+   avant de la rendre publique.
 
 **Limites** : le désinstalleur `unins000.exe` n'est pas signé (Inno Setup le produit pendant la compilation et ne peut
-le faire signer qu'en appelant `signtool` localement) ; la publication dépend de deux approbations manuelles ; la
-première exécution est à surveiller (contrôle de l'interface de `publish.ps1` sur l'agent GitHub, extraction des
-artefacts signés dans `dist\`), ce workflow n'ayant pas pu être exécuté avant l'ouverture d'un compte SignPath.
+le faire signer qu'en appelant `signtool` localement) ; chaque publication dépend de deux approbations manuelles.
 
 ## 7. Vérifier une version signée
 
