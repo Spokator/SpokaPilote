@@ -292,3 +292,10 @@ ALLOWELEVATION - EXPANDED JUSTIFICATION
 5. What is written while elevated: the Windows driver store and device configuration (pnputil, Windows Update Agent, signed manufacturer driver packages), a System Restore point, and %ProgramData%\SpokaPilote (logs, cache, driver backups, history). Nothing else.
 6. Assurance. We, Spokator, confirm that allowElevation is and will be used only to install, back up and roll back device drivers at the user's explicit request, writing only to the locations in point 5. No telemetry, no ads, no other software installed. Support: https://github.com/Spokator/SpokaPilote/issues - website: https://spokator.github.io/SpokaPilote/
 ```
+- **07/12/2026** : deuxième refus, politique 10.6.3 : `allowElevation` de nouveau refusée malgré la justification détaillée.
+  Microsoft Learn (« Prepare to package a desktop application ») l'écrit sans ambiguïté : *« apps that require elevation
+  for any part of their functionality won't be accepted into the Store »*. Installer un pilote ou une imprimante exige
+  toujours les droits administrateur : l'édition Store complète n'est donc pas publiable. Lancer `pnputil` ou PowerShell
+  avec l'invite UAC depuis le paquet resterait une fonctionnalité qui exige l'élévation (même règle). Soumissions
+  laissées en brouillon dans Partner Center ; décision à prendre : édition Store « analyse seule », ou abandon du Store
+  au profit de l'installeur classique signé + winget.
