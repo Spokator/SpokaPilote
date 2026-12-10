@@ -15,7 +15,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$manifestVersion = "1.10.0"
+$manifestVersion = "1.28.0"
 
 if (-not $Version) {
     [xml]$props = Get-Content "$root\Directory.Build.props"

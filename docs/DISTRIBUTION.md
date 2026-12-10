@@ -7,8 +7,8 @@ Docker de la console et site web ; procédure de publication d'une version et de
 |---|---|---|
 | **GitHub Releases** | `SpokaPilote-Setup-<version>.exe` (x64) et `SpokaPilote-Installer-<version>-arm64.exe` | `.\scripts\release.ps1` |
 | **Mise à jour automatique** | les postes installés proposent la nouvelle version (vérification taille + SHA-256) | automatique dès la Release |
-| **winget** | `winget install Spoka.SpokaPilote` | manifestes générés par `release.ps1`, **soumission manuelle** (ci-dessous) |
-| **Microsoft Store** | édition Store (ID `9NMM4NTB8H29`) : installation et mises à jour par le Store, sans avertissement SmartScreen ; un poste à la fois (pas de tâche planifiée) | `.\scripts\build-store.ps1 -Arch all`, soumission dans Partner Center : [PUBLICATION-STORE.md](PUBLICATION-STORE.md) |
+| **winget** | `winget install Spoka.SpokaPilote` (et `Spoka.SpokaPrint`) | manifestes générés par `release.ps1` (schéma 1.28), soumis à `microsoft/winget-pkgs` (ci-dessous) |
+| **Microsoft Store** | **non publié** : l'édition MSIX a été refusée deux fois (décembre 2026, politique 10.6.3) — le Store n'accepte pas une application dont une fonction exige les droits administrateur. Piste restante : soumettre l'installeur classique **signé** (produit « MSI or EXE app ») | [PUBLICATION-STORE.md](PUBLICATION-STORE.md) |
 | **Console centrale** | image Docker `ghcr.io/spokator/spokapilote-server:<version>` et `:latest` | GitHub Actions, à chaque tag `vX.Y.Z` |
 | **Site web** | <https://spokator.github.io/SpokaPilote/> (présentation, documentation, téléchargement) | GitHub Actions, à chaque modification de `site/` ou `docs/` sur `main` |
 
@@ -84,6 +84,11 @@ Ensuite, `winget upgrade` proposera chaque nouvelle version soumise. Pour soumet
   même faite avec l'installeur téléchargé. **Ne changez jamais l'AppId.**
 - Description par défaut en français (`fr-FR`), traduction anglaise (`en-US`).
 - winget accepte des installeurs non signés ; la signature ([SIGNATURE.md](SIGNATURE.md)) reste recommandée.
+- Sans wingetcreate, la soumission peut aussi se faire avec `gh` : copie (fork) de `microsoft/winget-pkgs` sur le compte
+  Spokator, ajout des fichiers dans `manifests/s/Spoka/<Produit>/<version>/` sur une branche, puis demande d'ajout
+  intitulée « New package: Spoka.SpokaPilote version X.Y.Z » (première fois) ou « New version: … » (ensuite).
+- SpokaPrint : mêmes règles, identifiant `Spoka.SpokaPrint`, manifestes dans `packaging\winget\<version>\` du dépôt
+  SpokaPrint (générés par son `release.ps1`).
 
 ## Site web (GitHub Pages)
 
